@@ -968,22 +968,31 @@ class ConstellationManager {
 
     ctx.restore();
 
-    // Export image blob
-    return new Promise(resolve => {
-      exportCanvas.toBlob(blob => {
-        if (!blob) return resolve(false);
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        const cleanName = (playerName || 'Player').toLowerCase().replace(/[^a-z0-9]/g, '-');
-        a.download = `${cleanName}-night-sky-${Date.now()}.png`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 3000);
-        resolve(true);
-      }, 'image/png');
-    });
+    // Export image blob (share sheet on iPad -> Save Image, download elsewhere)
+    const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, 'image/png'));
+    if (!blob) return false;
+    const cleanName = (playerName || 'Player').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'player';
+    const fileName = `${cleanName}-night-sky-${Date.now()}.png`;
+    const file = new File([blob], fileName, { type: 'image/png' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: `${playerName || 'Player'}'s Celestial Sky` });
+        return true;
+      } catch (e) {
+        if (e.name === 'AbortError') return false;
+      }
+    }
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    return true;
   }
 }
 

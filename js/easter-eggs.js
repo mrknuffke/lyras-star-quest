@@ -31,6 +31,10 @@ class EasterEggController {
       'party': () => this.triggerPartyMode(),
       'galaxy': () => this.triggerGalaxyShower(),
       'star': () => this.burstConfetti(80),
+      'nova': () => {
+        this.showMascotMessage("⭐ Nova winks at you, {name}! Lucky star power activated! 😉✨", 3500);
+        this.burstConfetti(70, ['#ffd166', '#ffe14d', '#ffffff', '#00f5d4']);
+      },
       'finish': () => { if (window.starQuestApp) window.starQuestApp.completeDailyQuest(); },
       'sky': () => { if (window.starQuestApp) window.starQuestApp.openConstellationModal(); },
       'constellation': () => { if (window.starQuestApp) window.starQuestApp.openConstellationModal(); }

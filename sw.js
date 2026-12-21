@@ -1,5 +1,5 @@
 // Service Worker for Star Quest (Offline PWA)
-const CACHE_NAME = 'lyras-star-quest-v8';
+const CACHE_NAME = 'lyras-star-quest-v9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

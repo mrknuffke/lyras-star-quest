@@ -8,7 +8,8 @@
 const OP_INFO = {
   add: { icon: '➕', name: 'Adding', mode: 'Just Adding' },
   sub: { icon: '➖', name: 'Subtracting', mode: 'Just Subtracting' },
-  mul: { icon: '✖️', name: 'Multiplying', mode: 'Just Multiplying' }
+  mul: { icon: '✖️', name: 'Multiplying', mode: 'Just Multiplying' },
+  div: { icon: '➗', name: 'Dividing', mode: 'Just Dividing' }
 };
 
 const METALS = {
@@ -199,6 +200,7 @@ class BadgeMaker {
     };
     const nouns = {
       mul: ['Times-Table Boss', 'Multiplication Champion', 'Array Ace'],
+      div: ['Division Wizard', 'Quotient Champ', 'Fair-Share Boss'],
       add: ['Addition Ace', 'Sum Speedrunner', 'Plus Pro'],
       sub: ['Subtraction Ninja', 'Take-Away Pro', 'Difference Detective'],
       mixed: ['Math Gamer', 'Number Ninja', 'Combo Queen']
@@ -231,7 +233,7 @@ class BadgeMaker {
       special.push(`${report.stretches} respawns today, and you never quit. Every one made your brain stronger! 💪🧠`);
     }
     if (report.drill && report.solved >= 5) {
-      const what = report.drill.op === 'mul' ? `the ${report.drill.label}` : report.drill.label;
+      const what = (report.drill.op === 'mul' || report.drill.op === 'div') ? `the ${report.drill.label}` : report.drill.label;
       special.push(`You trained ${what} like a true boss fighter! 🎯`);
     }
     if (report.streak >= 3) {
@@ -278,6 +280,12 @@ class BadgeMaker {
         '💡 Think addition: for 13 − 5, ask "5 plus what makes 13?"',
         '💡 Taking away 9? Take away 10, then add 1 back!',
         '💡 Count up from the smaller number to the bigger one!'
+      ],
+      div: [
+        '💡 Think multiplication: for 24 ÷ 6, ask "6 times what makes 24?"',
+        '💡 Dividing by 2 cuts in half. Dividing by 4 cuts in half, then half again!',
+        '💡 Dividing by 10? Just drop the zero at the end (70 ÷ 10 = 7)!',
+        '💡 Fact families are twins: if 7 × 8 = 56, then 56 ÷ 7 = 8 AND 56 ÷ 8 = 7!'
       ]
     };
     const op = opsPracticed.length > 0 ? pick(opsPracticed) : 'mul';
@@ -290,10 +298,12 @@ class BadgeMaker {
     const strongRun = report.accuracy !== null && report.accuracy >= 90 && report.solved >= 15;
 
     const drill = report.drill;
-    const lastTable = drill && drill.op === 'mul' ? Math.max(...drill.picks) : null;
-    if (strongRun && lastTable !== null && lastTable < 12) {
+    const lastTable = drill && (drill.op === 'mul' || drill.op === 'div') ? Math.max(...drill.picks) : null;
+    if (strongRun && drill && drill.op === 'mul' && lastTable !== null && lastTable < 12) {
       ideas.push(`You crushed the ${drill.label}! Ready to add the ${lastTable + 1}s next? 🎯`);
-    } else if (strongRun && drill && drill.op !== 'mul') {
+    } else if (strongRun && drill && drill.op === 'div' && lastTable !== null && lastTable < 12) {
+      ideas.push(`You crushed the ${drill.label}! Ready to add ÷${lastTable + 1}s next? 🎯`);
+    } else if (strongRun && drill && drill.op !== 'mul' && drill.op !== 'div') {
       ideas.push(`You crushed ${drill.label}! Try adding another fact group to your drill! 🎯`);
     } else if (strongRun && levelUp[report.difficulty]) {
       ideas.push(`Feeling strong? Try ${levelUp[report.difficulty]} for a new challenge!`);

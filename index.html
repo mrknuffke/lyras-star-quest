@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Star Quest 🌟 Math Fact Fluency</title>
-  <meta name="description" content="A neon arcade math fact fluency game: 5 fun minutes a day of addition, subtraction, and multiplication, with badges, drills, and a squad of buddies.">
+  <meta name="description" content="A neon arcade math fact fluency game: 5 fun minutes a day of addition, subtraction, multiplication, and division, with badges, drills, and a squad of buddies.">
   
   <!-- Web App Manifest & Apple PWA support for iPad -->
   <link rel="manifest" href="manifest.json">
@@ -149,16 +149,19 @@
     <section class="quick-op-bar" aria-label="Select operation to practice">
       <div class="quick-op-group" id="quickOpGroup">
         <button class="op-pill active" data-op="mixed" title="Practice mixed math">
-          <span class="pill-icon">🎲</span> <span class="pill-title">Mixed All</span>
+          <span class="pill-icon">🎲</span> <span class="pill-title">Mixed</span>
         </button>
         <button class="op-pill" data-op="add" title="Practice addition only">
-          <span class="pill-icon">➕</span> <span class="pill-title">Just Adding</span>
+          <span class="pill-icon">➕</span> <span class="pill-title">Add</span>
         </button>
         <button class="op-pill" data-op="sub" title="Practice subtraction only">
-          <span class="pill-icon">➖</span> <span class="pill-title">Just Subtracting</span>
+          <span class="pill-icon">➖</span> <span class="pill-title">Subtract</span>
         </button>
         <button class="op-pill" data-op="mul" title="Practice multiplication only">
-          <span class="pill-icon">✖️</span> <span class="pill-title">Just Multiplying</span>
+          <span class="pill-icon">✖️</span> <span class="pill-title">Multiply</span>
+        </button>
+        <button class="op-pill" data-op="div" title="Practice division only">
+          <span class="pill-icon">➗</span> <span class="pill-title">Divide</span>
         </button>
       </div>
     </section>
@@ -289,10 +292,10 @@
       </div>
     </div>
 
-    <div class="modal-backdrop hidden" id="celebrationModal" role="dialog" aria-modal="true">
+    <div class="modal-backdrop hidden" id="celebrationModal" role="dialog" aria-modal="true" aria-labelledby="celebMainTitle">
       <div class="modal-card celebration-card">
         <div class="celebration-mascot-jump" id="celebMascots">🐯🏆🎮</div>
-        <h2 class="celebration-title" id="celebMainTitle">QUEST CLEARED, LYRA! 🏆</h2>
+        <h2 class="celebration-title" id="celebMainTitle">QUEST CLEARED, <span class="player-name">PLAYER</span>! 🏆</h2>
         <p class="celebration-subtitle" id="celebSubtitle">You beat today's 5-minute math quest!</p>
 
         <!-- View Switcher: Constellation Forge vs Quest Badge Report -->
@@ -373,10 +376,10 @@
     </div>
 
     <!-- Fact Mastery Garden Modal (Leitner Tracking) -->
-    <div class="modal-backdrop hidden" id="gardenModal" role="dialog" aria-modal="true">
+    <div class="modal-backdrop hidden" id="gardenModal" role="dialog" aria-modal="true" aria-labelledby="gardenModalTitle">
       <div class="modal-card garden-card">
         <div class="modal-header">
-          <h3>🌱 <span class="player-name">Player</span>'s Fact Mastery Garden</h3>
+          <h3 id="gardenModalTitle">🌱 <span class="player-name">Player</span>'s Fact Mastery Garden</h3>
           <button class="modal-close-btn" id="closeGardenBtn" aria-label="Close garden">✕</button>
         </div>
         <p class="constellation-intro">Every fact grows as you practice! Getting them right moves them from 🌱 Sprouting to 🌿 Growing to 🌟 Mastered!</p>
@@ -399,6 +402,9 @@
         <div class="setting-section-title">🌟 Mastered Superstar Facts:</div>
         <div class="garden-facts-scroll" id="gardenMasteredList"></div>
 
+        <div class="setting-section-title hidden" id="gardenGrowingTitle">🌿 Almost Mastered (Growing):</div>
+        <div class="garden-facts-scroll hidden" id="gardenGrowingList"></div>
+
         <div class="modal-footer">
           <button class="pill-btn primary-btn" id="closeGardenOkBtn">Keep Growing Facts! 💫</button>
         </div>
@@ -406,11 +412,11 @@
     </div>
 
     <!-- Constellation Sky Gallery Modal: Interactive Celestial Firmament & Codex -->
-    <div class="modal-backdrop hidden" id="constellationModal" role="dialog" aria-modal="true">
+    <div class="modal-backdrop hidden" id="constellationModal" role="dialog" aria-modal="true" aria-labelledby="constellationModalTitle">
       <div class="modal-card constellation-card sky-gallery-card">
         <div class="modal-header">
           <div class="sky-gallery-header-left">
-            <h3>🌌 <span class="player-name">Player</span>'s Celestial Sky Gallery</h3>
+            <h3 id="constellationModalTitle">🌌 <span class="player-name">Player</span>'s Celestial Sky Gallery</h3>
             <span class="sky-badge-count" id="skyConstellationCount">✨ 1 of 14 Constellations Present</span>
           </div>
           <button class="modal-close-btn" id="closeConstellationBtn" aria-label="Close celestial sky">✕</button>
@@ -478,7 +484,7 @@
     </div>
 
     <!-- Badge Gallery Modal: every finished quest's badge, redrawn from its saved report -->
-    <div class="modal-backdrop hidden" id="galleryModal" role="dialog" aria-modal="true">
+    <div class="modal-backdrop hidden" id="galleryModal" role="dialog" aria-modal="true" aria-labelledby="galleryTitle">
       <div class="modal-card gallery-card">
         <div class="modal-header">
           <h3 id="galleryTitle">🏅 Trophy Room</h3>
@@ -505,10 +511,10 @@
     </div>
 
     <!-- Parent / Teacher Options Menu Modal with Sticky Settings -->
-    <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true">
+    <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
       <div class="modal-card settings-card">
         <div class="modal-header">
-          <h3>⚙️ Options & Math Difficulty</h3>
+          <h3 id="settingsModalTitle">⚙️ Options & Math Difficulty</h3>
           <button class="modal-close-btn" id="closeSettingsBtn" aria-label="Close settings">✕</button>
         </div>
         
@@ -568,9 +574,14 @@
               <span class="checkmark"></span>
               Multiplication (×)
             </label>
+            <label class="custom-checkbox">
+              <input type="checkbox" id="settingOpDiv" checked>
+              <span class="checkmark"></span>
+              Division (÷)
+            </label>
           </div>
 
-          <div class="setting-section-title">Custom Multiplication Tables:</div>
+          <div class="setting-section-title">Custom Multiplication & Division Tables (÷ skips 0):</div>
           <div class="table-toggles-grid" id="settingsTableGrid"></div>
 
           <div class="setting-section-title">Addition & Subtraction Range:</div>

@@ -66,6 +66,13 @@ class StarQuestApp {
     const name = playerName() || 'Player';
     document.querySelectorAll('.player-name').forEach(el => { el.textContent = name; });
     document.title = `${name}'s Star Quest 🌟`;
+    if (this.timerSubEl && !this.questCompletedToday && !this.isPaused) {
+      this.timerSubEl.textContent = withName('{name}, you got this! 🎮');
+    }
+    const speechEl = document.getElementById('mascotSpeech');
+    if (speechEl && this.buddies && this.buddies[this.currentBuddyIndex]) {
+      speechEl.textContent = withName(this.buddies[this.currentBuddyIndex].speech);
+    }
   }
 
   openWelcomeModal() {
@@ -230,6 +237,8 @@ class StarQuestApp {
     this.gardenGrowingCount = document.getElementById('gardenGrowingCount');
     this.gardenMasteredCount = document.getElementById('gardenMasteredCount');
     this.gardenMasteredList = document.getElementById('gardenMasteredList');
+    this.gardenGrowingTitle = document.getElementById('gardenGrowingTitle');
+    this.gardenGrowingList = document.getElementById('gardenGrowingList');
 
     this.welcomeModal = document.getElementById('welcomeModal');
     this.welcomeForm = document.getElementById('welcomeForm');
@@ -245,6 +254,7 @@ class StarQuestApp {
     this.settingOpAdd = document.getElementById('settingOpAdd');
     this.settingOpSub = document.getElementById('settingOpSub');
     this.settingOpMul = document.getElementById('settingOpMul');
+    this.settingOpDiv = document.getElementById('settingOpDiv');
     this.settingsTableGrid = document.getElementById('settingsTableGrid');
     this.addMaxSumSelect = document.getElementById('addMaxSum');
     this.resetTodayBtn = document.getElementById('resetTodayBtn');
@@ -395,10 +405,11 @@ class StarQuestApp {
       if (window.soundEngine) window.soundEngine.playKeyClick();
 
       const messages = {
-        'mixed': '🎲 Mixed Mode unlocked! Adding, subtracting & multiplying!',
+        'mixed': '🎲 Mixed Mode unlocked! Adding, subtracting, multiplying & dividing!',
         'add': '➕ Adding Mode: GO! Pick fact groups to drill! 🎯',
         'sub': '➖ Subtracting Mode: GO! Pick fact groups to drill! 🎯',
-        'mul': '✖️ Multiplying Mode: GO! Pick tables to drill! 🎯'
+        'mul': '✖️ Multiplying Mode: GO! Pick tables to drill! 🎯',
+        'div': '➗ Dividing Mode: GO! Pick divisors to drill! 🎯'
       };
       if (window.easterEggs) window.easterEggs.showMascotMessage(messages[op] || '', 2500);
 
@@ -406,12 +417,12 @@ class StarQuestApp {
       this.nextProblem();
     });
 
-    // Drill picker (Just Multiplying / Adding / Subtracting): tap to add or remove picks
+    // Drill picker (Just Multiplying / Dividing / Adding / Subtracting): tap to add or remove picks
     this.tableDrillGroup.addEventListener('click', (e) => {
       const btn = e.target.closest('.drill-btn');
       if (!btn) return;
       const op = window.mathEngine.settings.selectedOp;
-      const pick = btn.dataset.pick === 'all' ? 'all' : (op === 'mul' ? parseInt(btn.dataset.pick, 10) : btn.dataset.pick);
+      const pick = btn.dataset.pick === 'all' ? 'all' : ((op === 'mul' || op === 'div') ? parseInt(btn.dataset.pick, 10) : btn.dataset.pick);
       window.mathEngine.toggleDrill(op, pick);
       this.updateDrillBar();
       if (window.soundEngine) window.soundEngine.playKeyClick();
@@ -419,7 +430,7 @@ class StarQuestApp {
       const drill = window.mathEngine.activeDrill;
       const msg = !drill
         ? '🎲 All of them! Mix it up!'
-        : (op === 'mul' ? `🎯 Drilling the ${drill.label}!` : `🎯 Drilling ${drill.label}!`);
+        : ((op === 'mul' || op === 'div') ? `🎯 Drilling the ${drill.label}!` : `🎯 Drilling ${drill.label}!`);
       if (window.easterEggs) window.easterEggs.showMascotMessage(msg, 2500);
 
       this.nextProblem();
@@ -487,6 +498,49 @@ class StarQuestApp {
     this.resetTodayBtn.addEventListener('click', () => this.resetTodayTimer());
     this.resetAllDataBtn.addEventListener('click', () => this.resetAllData());
 
+    // Keep Settings preset dropdown in sync with table & sum controls
+    this.modalDifficultySelect.addEventListener('change', () => {
+      const diff = this.modalDifficultySelect.value;
+      const presets = {
+        gentle: { maxSum: 10, tables: [0, 1, 2, 5, 10] },
+        medium: { maxSum: 20, tables: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+        challenge: { maxSum: 100, tables: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }
+      };
+      const preset = presets[diff];
+      if (!preset) return;
+      this.addMaxSumSelect.value = String(preset.maxSum);
+      this.settingsTableGrid.querySelectorAll('.table-toggle-btn').forEach((btn, idx) => {
+        btn.classList.toggle('active', preset.tables.includes(idx));
+      });
+    });
+
+    this.addMaxSumSelect.addEventListener('change', () => {
+      this.modalDifficultySelect.value = 'custom';
+    });
+
+    // Backdrop click-to-dismiss for modals
+    [
+      [this.helpModal, () => this.closeHelpModal()],
+      [this.gardenModal, () => this.closeGardenModal()],
+      [this.constellationModal, () => this.closeConstellationModal()],
+      [this.galleryModal, () => this.galleryModal.classList.add('hidden')],
+      [this.settingsModal, () => this.closeSettingsModal()],
+      [this.celebrationModal, () => this.celebrationModal.classList.add('hidden')]
+    ].forEach(([modal, closeFn]) => {
+      if (modal) {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeFn();
+        });
+      }
+    });
+
+    // Resize sky canvas when viewport changes while gallery is open
+    window.addEventListener('resize', () => {
+      if (this.constellationModal && !this.constellationModal.classList.contains('hidden')) {
+        this.resizeSkyCanvas();
+      }
+    });
+
     // Pause / Play Timer
     this.pausePlayBtn.addEventListener('click', () => this.togglePauseTimer());
 
@@ -507,6 +561,14 @@ class StarQuestApp {
     window.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
 
+      if (e.key === 'Escape') {
+        const welcomeOnly = this.welcomeModal && !this.welcomeModal.classList.contains('hidden') && !playerName();
+        if (!welcomeOnly) this.closeAllModals();
+        return;
+      }
+
+      if (this.isAnyModalOpen()) return;
+
       if (e.key >= '0' && e.key <= '9') {
         this.handleKeyInput(e.key);
       } else if (e.key === 'Backspace') {
@@ -517,8 +579,6 @@ class StarQuestApp {
         this.handleKeyInput('Enter');
       } else if (e.key.toLowerCase() === 'h') {
         this.openHelpModal();
-      } else if (e.key === 'Escape') {
-        this.closeAllModals();
       }
     });
 
@@ -574,11 +634,16 @@ class StarQuestApp {
     if (op === 'mixed') return;
 
     const picks = engine.settings.drills[op] || [];
-    const options = op === 'mul'
-      ? Array.from({ length: 13 }, (_, t) => ({ pick: t, name: String(t) }))
-      : engine.drillGroups[op].map(g => ({ pick: g.id, name: g.name, example: g.example }));
+    let options;
+    if (op === 'mul') {
+      options = Array.from({ length: 13 }, (_, t) => ({ pick: t, name: String(t) }));
+    } else if (op === 'div') {
+      options = Array.from({ length: 12 }, (_, i) => ({ pick: i + 1, name: `÷${i + 1}` }));
+    } else {
+      options = engine.drillGroups[op].map(g => ({ pick: g.id, name: g.name, example: g.example }));
+    }
 
-    this.tableDrillBar.classList.toggle('groups', op !== 'mul');
+    this.tableDrillBar.classList.toggle('groups', op === 'add' || op === 'sub');
     this.tableDrillGroup.innerHTML = '';
     [{ pick: 'all', name: 'All' }, ...options].forEach(o => {
       const btn = document.createElement('button');
@@ -632,10 +697,26 @@ class StarQuestApp {
     }
   }
 
+  isAnyModalOpen() {
+    return [
+      this.welcomeModal,
+      this.helpModal,
+      this.celebrationModal,
+      this.constellationModal,
+      this.settingsModal,
+      this.gardenModal,
+      this.galleryModal
+    ].some(m => m && !m.classList.contains('hidden'));
+  }
+
   closeAllModals() {
     this.helpModal.classList.add('hidden');
     this.celebrationModal.classList.add('hidden');
-    this.constellationModal.classList.add('hidden');
+    if (this.constellationAnimTimer) {
+      cancelAnimationFrame(this.constellationAnimTimer);
+      this.constellationAnimTimer = null;
+    }
+    this.closeConstellationModal();
     this.settingsModal.classList.add('hidden');
     if (this.gardenModal) this.gardenModal.classList.add('hidden');
     this.galleryModal.classList.add('hidden');
@@ -780,8 +861,9 @@ class StarQuestApp {
     this.problemHadMistake = true;
     this.setHintLocked(false);
 
-    // Playful gentle bounce
-    this.challengeCard.classList.add('gentle-bounce');
+    // Playful gentle glow (zero red, zero shaking)
+    this.challengeCard.classList.add('gentle-mistake');
+    this.answerSlot.classList.add('gentle-mistake');
 
     // Cheerful mistake celebration message
     const cheer = window.easterEggs
@@ -797,7 +879,8 @@ class StarQuestApp {
     }
 
     setTimeout(() => {
-      this.challengeCard.classList.remove('gentle-bounce');
+      this.challengeCard.classList.remove('gentle-mistake');
+      this.answerSlot.classList.remove('gentle-mistake');
       this.inputBuffer = '';
       this.answerTextEl.textContent = '';
       this.isChecking = false;
@@ -854,7 +937,9 @@ class StarQuestApp {
     } else {
       this.pauseIcon.textContent = '⏸️';
       this.pauseText.textContent = 'Pause';
-      this.timerSubEl.textContent = 'Player 1, you got this! 🎮';
+      this.timerSubEl.textContent = this.questCompletedToday
+        ? 'Bonus round: keep earning XP!'
+        : withName('{name}, you got this! 🎮');
     }
   }
 
@@ -927,8 +1012,14 @@ class StarQuestApp {
   switchCelebTab(tab) {
     if (window.soundEngine) window.soundEngine.playKeyClick();
     const isConst = tab === 'constellation';
-    if (this.celebTabConstellationBtn) this.celebTabConstellationBtn.classList.toggle('active', isConst);
-    if (this.celebTabBadgeBtn) this.celebTabBadgeBtn.classList.toggle('active', !isConst);
+    if (this.celebTabConstellationBtn) {
+      this.celebTabConstellationBtn.classList.toggle('active', isConst);
+      this.celebTabConstellationBtn.setAttribute('aria-selected', String(isConst));
+    }
+    if (this.celebTabBadgeBtn) {
+      this.celebTabBadgeBtn.classList.toggle('active', !isConst);
+      this.celebTabBadgeBtn.setAttribute('aria-selected', String(!isConst));
+    }
     if (this.celebConstellationPanel) this.celebConstellationPanel.classList.toggle('hidden', !isConst);
     if (this.celebBadgePanel) this.celebBadgePanel.classList.toggle('hidden', isConst);
   }
@@ -1013,6 +1104,8 @@ class StarQuestApp {
 
     if (data.type === 'mul') {
       this.renderStarArray(visualContainer, data);
+    } else if (data.type === 'div') {
+      this.renderDivisionModel(visualContainer, data);
     } else if (data.type === 'add') {
       this.renderTenFrames(visualContainer, data);
     } else {
@@ -1030,6 +1123,18 @@ class StarQuestApp {
   }
 
   renderStarArray(container, data) {
+    if (data.rows === 0 || data.cols === 0) {
+      const note = document.createElement('div');
+      note.className = 'zero-array-note';
+      note.textContent = '0 groups means an empty star field!';
+      container.appendChild(note);
+      const labels = document.createElement('div');
+      labels.className = 'array-labels';
+      labels.innerHTML = `<span>${data.rows} Rows</span><span>${data.cols} Columns = <strong>? Total</strong></span>`;
+      container.appendChild(labels);
+      return;
+    }
+
     const grid = document.createElement('div');
     grid.className = 'star-array-grid';
     grid.style.gridTemplateColumns = `repeat(${data.cols}, 1fr)`;
@@ -1058,7 +1163,67 @@ class StarQuestApp {
     container.appendChild(labels);
   }
 
+  renderDivisionModel(container, data) {
+    const grid = document.createElement('div');
+    grid.className = 'division-groups-grid';
+    if (data.dividend > 48) grid.classList.add('compact');
+
+    const symbol = this.buddies[this.currentBuddyIndex].arraySymbol;
+
+    for (let g = 1; g <= data.divisor; g++) {
+      const pod = document.createElement('div');
+      pod.className = 'division-pod';
+      if (g === 1) pod.classList.add('pod-focus');
+
+      const label = document.createElement('div');
+      label.className = 'division-pod-label';
+      label.textContent = `Group ${g}`;
+      pod.appendChild(label);
+
+      const items = document.createElement('div');
+      items.className = 'division-pod-items';
+      for (let i = 0; i < data.quotient; i++) {
+        const item = document.createElement('span');
+        item.className = 'division-pod-item';
+        item.textContent = symbol;
+        items.appendChild(item);
+      }
+      pod.appendChild(items);
+      grid.appendChild(pod);
+    }
+
+    const labels = document.createElement('div');
+    labels.className = 'array-labels';
+    labels.innerHTML = `<span>Total: ${data.dividend}</span><span>${data.divisor} Equal Groups</span><span>Each Group: <strong>?</strong></span>`;
+
+    container.appendChild(grid);
+    container.appendChild(labels);
+  }
+
   renderTenFrames(container, data) {
+    const num1 = data.num1;
+    const num2 = data.num2;
+    const total = num1 + num2;
+
+    if (total > 20) {
+      const aT = Math.floor(num1 / 10) * 10;
+      const aO = num1 % 10;
+      const bT = Math.floor(num2 / 10) * 10;
+      const bO = num2 % 10;
+      const tensSum = aT + bT;
+      const onesSum = aO + bO;
+
+      const split = document.createElement('div');
+      split.className = 'place-value-split';
+      split.innerHTML = `
+        <div class="pv-row"><span>Tens</span><strong>${aT} + ${bT} = ${tensSum}</strong></div>
+        <div class="pv-row"><span>Ones</span><strong>${aO} + ${bO} = ${onesSum}</strong></div>
+        <div class="pv-row pv-total"><span>Put together</span><strong>${tensSum} + ${onesSum} = ?</strong></div>
+      `;
+      container.appendChild(split);
+      return;
+    }
+
     const wrapper = document.createElement('div');
     wrapper.className = 'ten-frames-wrapper';
 
@@ -1067,10 +1232,6 @@ class StarQuestApp {
 
     const frame2 = document.createElement('div');
     frame2.className = 'ten-frame-box';
-
-    const num1 = data.num1;
-    const num2 = data.num2;
-    const total = num1 + num2;
 
     for (let i = 0; i < 10; i++) {
       const cell = document.createElement('div');
@@ -1114,6 +1275,36 @@ class StarQuestApp {
   }
 
   renderSubtractionModel(container, data) {
+    if (data.total > 20) {
+      const bT = Math.floor(data.takeAway / 10) * 10;
+      const bO = data.takeAway % 10;
+      const line = document.createElement('div');
+      line.className = 'jump-line';
+
+      if (data.takeAway >= 10 && bO !== 0) {
+        line.innerHTML = `
+          <span class="jump-step">${data.total}</span>
+          <span class="jump-arrow">−${bT} →</span>
+          <span class="jump-step">${data.total - bT}</span>
+          <span class="jump-arrow">−${bO} →</span>
+          <span class="jump-step jump-target">?</span>
+        `;
+      } else {
+        line.innerHTML = `
+          <span class="jump-step">${data.total}</span>
+          <span class="jump-arrow">−${data.takeAway} →</span>
+          <span class="jump-step jump-target">?</span>
+        `;
+      }
+      container.appendChild(line);
+
+      const labels = document.createElement('div');
+      labels.className = 'array-labels';
+      labels.innerHTML = `<span>Start: ${data.total}</span><span>Take away: ${data.takeAway}</span><span>Left: <strong>?</strong></span>`;
+      container.appendChild(labels);
+      return;
+    }
+
     const wrapper = document.createElement('div');
     wrapper.className = 'ten-frames-wrapper';
 
@@ -1598,21 +1789,19 @@ class StarQuestApp {
     if (this.gardenGrowingCount) this.gardenGrowingCount.textContent = stats.growing;
     if (this.gardenMasteredCount) this.gardenMasteredCount.textContent = stats.mastered;
 
-    // Populate mastered facts list
+    // Populate mastered & growing facts lists
+    const symbols = { mul: '×', div: '÷', add: '+', sub: '−' };
+    const formatFact = (key) => {
+      const [opType, a, b] = key.split('_');
+      return `${a} ${symbols[opType] || '?'} ${b}`;
+    };
+    const mastery = window.mathEngine.leitner.masteryMap;
+
     if (this.gardenMasteredList) {
       this.gardenMasteredList.innerHTML = '';
-      const mastery = window.mathEngine.leitner.masteryMap;
       const masteredFacts = Object.entries(mastery)
         .filter(([, rec]) => rec.box === 3)
-        .map(([key]) => {
-          const parts = key.split('_');
-          const opType = parts[0];
-          const a = parts[1];
-          const b = parts[2];
-          const symbols = { mul: '×', add: '+', sub: '−' };
-          const sym = symbols[opType] || '?';
-          return `${a} ${sym} ${b}`;
-        });
+        .map(([key]) => formatFact(key));
 
       if (masteredFacts.length === 0) {
         this.gardenMasteredList.innerHTML = '<p class="garden-empty">Keep practicing! Your mastered facts will bloom here! 🌱</p>';
@@ -1624,6 +1813,24 @@ class StarQuestApp {
           this.gardenMasteredList.appendChild(tag);
         });
       }
+    }
+
+    if (this.gardenGrowingList && this.gardenGrowingTitle) {
+      this.gardenGrowingList.innerHTML = '';
+      const growingFacts = Object.entries(mastery)
+        .filter(([, rec]) => rec.box === 2)
+        .map(([key]) => formatFact(key));
+
+      const hasGrowing = growingFacts.length > 0;
+      this.gardenGrowingTitle.classList.toggle('hidden', !hasGrowing);
+      this.gardenGrowingList.classList.toggle('hidden', !hasGrowing);
+
+      growingFacts.forEach(fact => {
+        const chip = document.createElement('span');
+        chip.className = 'garden-fact-chip chip-growing';
+        chip.textContent = `🌿 ${fact}`;
+        this.gardenGrowingList.appendChild(chip);
+      });
     }
 
     this.gardenModal.classList.remove('hidden');
@@ -1645,6 +1852,7 @@ class StarQuestApp {
     this.settingOpAdd.checked = !!s.customOps.add;
     this.settingOpSub.checked = !!s.customOps.sub;
     this.settingOpMul.checked = !!s.customOps.mul;
+    if (this.settingOpDiv) this.settingOpDiv.checked = !!s.customOps.div;
     this.addMaxSumSelect.value = String(s.addMaxSum || 20);
     this.modalDifficultySelect.value = s.difficulty || 'medium';
     this.modalBuddySelect.value = this.currentBuddy;
@@ -1659,6 +1867,7 @@ class StarQuestApp {
 
       btn.addEventListener('click', () => {
         btn.classList.toggle('active');
+        this.modalDifficultySelect.value = 'custom';
         if (window.soundEngine) window.soundEngine.playKeyClick();
       });
       this.settingsTableGrid.appendChild(btn);
@@ -1684,14 +1893,20 @@ class StarQuestApp {
     const chosenBuddy = this.modalBuddySelect.value;
     this.savePlayerName(this.playerNameInput.value);
 
+    const customOps = {
+      add: this.settingOpAdd.checked,
+      sub: this.settingOpSub.checked,
+      mul: this.settingOpMul.checked,
+      div: this.settingOpDiv ? this.settingOpDiv.checked : true
+    };
+    if (!customOps.add && !customOps.sub && !customOps.mul && !customOps.div) {
+      customOps.mul = true;
+    }
+
     const newSettings = {
       dailyMinutes: parseInt(this.dailyMinutesSelect.value, 10),
       difficulty: chosenDiff,
-      customOps: {
-        add: this.settingOpAdd.checked,
-        sub: this.settingOpSub.checked,
-        mul: this.settingOpMul.checked
-      },
+      customOps,
       addMaxSum: parseInt(this.addMaxSumSelect.value, 10),
       mulTables: activeTables.length > 0 ? activeTables : [0, 1, 2, 3, 4, 5, 10]
     };

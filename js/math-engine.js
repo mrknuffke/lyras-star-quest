@@ -155,17 +155,18 @@ class MathEngine {
     }
     return {
       dailyMinutes: 5,
-      selectedOp: 'mixed', // 'mixed' | 'add' | 'sub' | 'mul'
+      selectedOp: 'mixed', // 'mixed' | 'add' | 'sub' | 'mul' | 'div'
       difficulty: 'medium', // 'gentle' | 'medium' | 'challenge' | 'custom'
       customOps: {
         add: true,
         sub: true,
-        mul: true
+        mul: true,
+        div: true
       },
       addMaxSum: 20,
       mulTables: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-      // Drill picks per operation (empty = All). mul: times tables 0-12; add/sub: DRILL_GROUPS ids
-      drills: { mul: [], add: [], sub: [] }
+      // Drill picks per operation (empty = All). mul: tables 0-12; div: divisors 1-12; add/sub: DRILL_GROUPS ids
+      drills: { mul: [], div: [], add: [], sub: [] }
     };
   }
 
@@ -173,13 +174,27 @@ class MathEngine {
     return DRILL_GROUPS;
   }
 
-  // Settings saved before multi-select drills had a single drillTable
+  // Settings saved before multi-select drills or division had older shapes
   migrateDrills() {
+    let changed = false;
     if (!this.settings.drills) {
       const t = this.settings.drillTable;
-      this.settings.drills = { mul: (t === undefined || t === 'all') ? [] : [parseInt(t, 10)], add: [], sub: [] };
+      this.settings.drills = { mul: (t === undefined || t === 'all') ? [] : [parseInt(t, 10)], div: [], add: [], sub: [] };
       delete this.settings.drillTable;
+      changed = true;
     }
+    if (!Array.isArray(this.settings.drills.div)) {
+      this.settings.drills.div = [];
+      changed = true;
+    }
+    if (!this.settings.customOps) {
+      this.settings.customOps = { add: true, sub: true, mul: true, div: true };
+      changed = true;
+    } else if (this.settings.customOps.div === undefined) {
+      this.settings.customOps.div = true;
+      changed = true;
+    }
+    if (changed) this.saveSettings(this.settings);
   }
 
   saveSettings(newSettings) {
@@ -202,7 +217,7 @@ class MathEngine {
     } else {
       this.settings.drills[op] = [...picks, pick];
     }
-    if (op === 'mul') this.settings.drills.mul.sort((a, b) => a - b);
+    if (op === 'mul' || op === 'div') this.settings.drills[op].sort((a, b) => a - b);
     this.saveSettings(this.settings);
   }
 
@@ -215,6 +230,9 @@ class MathEngine {
     let label;
     if (op === 'mul') {
       const names = picks.map(t => `${t}s`);
+      label = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
+    } else if (op === 'div') {
+      const names = picks.map(t => `÷${t}s`);
       label = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
     } else {
       const names = DRILL_GROUPS[op].filter(g => picks.includes(g.id)).map(g => g.name);
@@ -265,6 +283,7 @@ class MathEngine {
       if (this.settings.customOps.add) opsToInclude.push('add');
       if (this.settings.customOps.sub) opsToInclude.push('sub');
       if (this.settings.customOps.mul) opsToInclude.push('mul');
+      if (this.settings.customOps.div) opsToInclude.push('div');
       if (opsToInclude.length === 0) opsToInclude.push('mul');
     } else {
       opsToInclude.push(op);
@@ -305,6 +324,35 @@ class MathEngine {
     }
 
     const drill = labFilter ? null : this.activeDrill;
+
+    // Generate division candidates (exact integer quotients, never divide by 0)
+    if (opsToInclude.includes('div')) {
+      let divisors = (this.settings.mulTables || [1, 2, 3, 4, 5, 10]).filter(d => d >= 1);
+      if (divisors.length === 0) divisors = [1, 2, 5, 10];
+      let maxQ = (this.settings.difficulty === 'gentle') ? 5 : ((this.settings.difficulty === 'challenge') ? 12 : 10);
+
+      if (drill && drill.op === 'div') {
+        const picked = drill.picks.filter(d => d >= 1);
+        if (picked.length > 0) divisors = picked;
+        maxQ = 12;
+      }
+
+      divisors.forEach(d => {
+        for (let q = 1; q <= maxQ; q++) {
+          const dividend = d * q;
+          candidates.push({
+            opType: 'div',
+            opSymbol: '÷',
+            opName: 'Division',
+            badgeIcon: '➗',
+            num1: dividend,
+            num2: d,
+            answer: q,
+            factKey: this.leitner.getFactKey('div', dividend, d)
+          });
+        }
+      });
+    }
 
     // Generate addition candidates
     if (opsToInclude.includes('add')) {
@@ -347,20 +395,56 @@ class MathEngine {
           }
         }
       } else {
-        // Standard within 20
+        // Medium or Custom: respect configured addMaxSum
         const maxSum = this.settings.addMaxSum || 20;
-        for (let a = 2; a <= 9; a++) {
-          for (let b = 2; b <= Math.min(9, maxSum - a); b++) {
-            candidates.push({
-              opType: 'add',
-              opSymbol: '+',
-              opName: 'Addition',
-              badgeIcon: '➕',
-              num1: a,
-              num2: b,
-              answer: a + b,
-              factKey: this.leitner.getFactKey('add', a, b)
-            });
+        if (maxSum <= 10) {
+          for (let a = 1; a <= 8; a++) {
+            for (let b = 1; b <= (maxSum - a); b++) {
+              candidates.push({
+                opType: 'add',
+                opSymbol: '+',
+                opName: 'Addition',
+                badgeIcon: '➕',
+                num1: a,
+                num2: b,
+                answer: a + b,
+                factKey: this.leitner.getFactKey('add', a, b)
+              });
+            }
+          }
+        } else if (maxSum > 20) {
+          const maxA = Math.floor(maxSum * 0.6);
+          const maxB = Math.floor(maxSum * 0.4);
+          for (let a = 10; a <= maxA; a += 3) {
+            for (let b = 4; b <= maxB; b += 2) {
+              if (a + b <= maxSum) {
+                candidates.push({
+                  opType: 'add',
+                  opSymbol: '+',
+                  opName: 'Addition',
+                  badgeIcon: '➕',
+                  num1: a,
+                  num2: b,
+                  answer: a + b,
+                  factKey: this.leitner.getFactKey('add', a, b)
+                });
+              }
+            }
+          }
+        } else {
+          for (let a = 2; a <= 9; a++) {
+            for (let b = 2; b <= Math.min(9, maxSum - a); b++) {
+              candidates.push({
+                opType: 'add',
+                opSymbol: '+',
+                opName: 'Addition',
+                badgeIcon: '➕',
+                num1: a,
+                num2: b,
+                answer: a + b,
+                factKey: this.leitner.getFactKey('add', a, b)
+              });
+            }
           }
         }
       }
@@ -407,10 +491,12 @@ class MathEngine {
           }
         }
       } else {
-        for (let ans = 2; ans <= 9; ans++) {
-          for (let b = 2; b <= 9; b++) {
-            const a = ans + b;
-            if (a <= (this.settings.addMaxSum || 20)) {
+        // Medium or Custom: respect configured addMaxSum
+        const maxSum = this.settings.addMaxSum || 20;
+        if (maxSum <= 10) {
+          for (let ans = 1; ans <= 7; ans++) {
+            for (let b = 1; b <= (maxSum - ans); b++) {
+              const a = ans + b;
               candidates.push({
                 opType: 'sub',
                 opSymbol: '−',
@@ -421,6 +507,44 @@ class MathEngine {
                 answer: ans,
                 factKey: this.leitner.getFactKey('sub', a, b)
               });
+            }
+          }
+        } else if (maxSum > 20) {
+          const maxAns = Math.floor(maxSum * 0.6);
+          const maxB = Math.floor(maxSum * 0.35);
+          for (let ans = 10; ans <= maxAns; ans += 4) {
+            for (let b = 5; b <= maxB; b += 3) {
+              const a = ans + b;
+              if (a <= maxSum) {
+                candidates.push({
+                  opType: 'sub',
+                  opSymbol: '−',
+                  opName: 'Subtraction',
+                  badgeIcon: '➖',
+                  num1: a,
+                  num2: b,
+                  answer: ans,
+                  factKey: this.leitner.getFactKey('sub', a, b)
+                });
+              }
+            }
+          }
+        } else {
+          for (let ans = 2; ans <= 9; ans++) {
+            for (let b = 2; b <= 9; b++) {
+              const a = ans + b;
+              if (a <= maxSum) {
+                candidates.push({
+                  opType: 'sub',
+                  opSymbol: '−',
+                  opName: 'Subtraction',
+                  badgeIcon: '➖',
+                  num1: a,
+                  num2: b,
+                  answer: ans,
+                  factKey: this.leitner.getFactKey('sub', a, b)
+                });
+              }
             }
           }
         }
@@ -517,11 +641,42 @@ class MathEngine {
     const { opType, num1, num2, answer } = problem;
     if (opType === 'mul') {
       return this.getMultiplicationHelp(num1, num2, answer);
+    } else if (opType === 'div') {
+      return this.getDivisionHelp(num1, num2, answer);
     } else if (opType === 'add') {
       return this.getAdditionHelp(num1, num2, answer);
     } else {
       return this.getSubtractionHelp(num1, num2, answer);
     }
+  }
+
+  getDivisionHelp(dividend, divisor, quotient) {
+    let tip = `💡 Think Multiplication: ${divisor} × ? = ${dividend}. Count how many land in 1 equal group!`;
+
+    if (divisor === 1) {
+      tip = `🌟 Divide-by-1 Rule: Put all ${dividend} into 1 big group. How many are in that group?`;
+    } else if (dividend === divisor) {
+      tip = `🌟 Same-Number Rule: Share ${dividend} equally into ${divisor} groups. How many does each group get?`;
+    } else if (divisor === 2) {
+      tip = `💡 Cut in Half! Split ${dividend} into 2 equal teams. How many on each team?`;
+    } else if (divisor === 4) {
+      tip = `💡 Half, then Half Again! Half of ${dividend} is ${dividend / 2}. Now cut ${dividend / 2} in half!`;
+    } else if (divisor === 5) {
+      tip = `💡 Skip-count by 5s up to ${dividend}: 5, 10, 15... How many 5s did it take?`;
+    } else if (divisor === 10) {
+      tip = `💡 10s Trick: How many groups of 10 make ${dividend}?`;
+    } else if (quotient > 5 && divisor >= 3) {
+      tip = `💡 Friendly Chunk: 5 groups of ${divisor} is ${5 * divisor}. Now share the leftover ${dividend - 5 * divisor} into groups of ${divisor}!`;
+    }
+
+    return {
+      type: 'div',
+      title: `${dividend} ÷ ${divisor}`,
+      tip,
+      dividend,
+      divisor,
+      quotient
+    };
   }
 
   // Hints teach the strategy but stop one step short: the player always finishes the last step herself
@@ -566,7 +721,13 @@ class MathEngine {
   getAdditionHelp(a, b, ans) {
     let tip = `Count on! Start at the bigger number and count up the rest.`;
     
-    if (a + b > 10 && a < 10 && b < 10) {
+    if (a + b > 20) {
+      const aT = Math.floor(a / 10) * 10;
+      const aO = a % 10;
+      const bT = Math.floor(b / 10) * 10;
+      const bO = b % 10;
+      tip = `💡 Split Tens & Ones: ${aT} + ${bT} = ${aT + bT}, and ${aO} + ${bO} = ${aO + bO}. Now add those together!`;
+    } else if (a + b > 10 && a < 10 && b < 10) {
       const needToMake10 = 10 - a;
       const leftOver = b - needToMake10;
       tip = `💡 Make a 10: Start with ${a}. Add ${needToMake10} to make 10. Then add the leftover ${leftOver}!`;
@@ -588,7 +749,12 @@ class MathEngine {
   }
 
   getSubtractionHelp(a, b, ans) {
-    const tip = `💡 Think Addition: ${b} + ? = ${a}. What number is missing?`;
+    let tip = `💡 Think Addition: ${b} + ? = ${a}. What number is missing?`;
+    if (a > 20 && b >= 10 && b % 10 !== 0) {
+      const bT = Math.floor(b / 10) * 10;
+      const bO = b % 10;
+      tip = `💡 Friendly Jumps: First take away ${bT} (${a} − ${bT} = ${a - bT}). Now take away the last ${bO}!`;
+    }
     return {
       type: 'sub',
       title: `${a} − ${b}`,
