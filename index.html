@@ -172,18 +172,26 @@
       <div class="table-drill-group" id="tableDrillGroup"></div>
     </section>
 
-    <!-- Sticky Difficulty Quick Presets Bar: Easy, Normal, Boss Mode -->
+    <!-- Sticky Difficulty Quick Presets Bar: Easy, Normal, Boss Mode + Mystery & Tricky toggles -->
     <section class="difficulty-bar" aria-label="Select difficulty level">
       <span class="difficulty-label">Level:</span>
       <div class="difficulty-group" id="quickDifficultyGroup">
         <button class="diff-btn" data-diff="gentle" title="Easy Mode (within 10, foundational tables)">
           🐣 Easy
         </button>
-        <button class="diff-btn active" data-diff="medium" title="Normal (Grade 3 standard: within 20, tables 0-10)">
+        <button class="diff-btn active" data-diff="medium" title="Normal (Grade 3 standard: sums to 20, through 12×12 &amp; 144÷12)">
           🎮 Normal
         </button>
         <button class="diff-btn" data-diff="challenge" title="Boss Mode (sums to 100, tables to 12)">
           👾 Boss Mode
+        </button>
+      </div>
+      <div class="mode-toggles-group">
+        <button class="mode-toggle-btn" id="mysteryToggleBtn" type="button" aria-pressed="false" title="Mystery Mode: solve missing-number equations like 7 × □ = 56">
+          ❓ Mystery
+        </button>
+        <button class="mode-toggle-btn" id="trickyToggleBtn" type="button" aria-pressed="false" title="Practice your trickiest facts">
+          🎯 Tricky <span class="tricky-badge-count hidden" id="trickyCountBadge">0</span>
         </button>
       </div>
     </section>
@@ -232,7 +240,8 @@
           <span class="math-num" id="firstNum">7</span>
           <span class="math-operator" id="mathOp">×</span>
           <span class="math-num" id="secondNum">8</span>
-          <span class="math-equals">=</span>
+          <span class="math-equals" id="mathEquals">=</span>
+          <span class="math-num hidden" id="resultNum">56</span>
           <!-- Dynamic Answer Input Slot -->
           <div class="answer-slot" id="answerSlot" tabindex="0" role="textbox" aria-label="Type your answer here">
             <span class="answer-text" id="answerText"></span>
@@ -399,13 +408,35 @@
           </div>
         </div>
 
-        <div class="setting-section-title">🌟 Mastered Superstar Facts:</div>
-        <div class="garden-facts-scroll" id="gardenMasteredList"></div>
+        <div class="garden-tab-bar" role="tablist" aria-label="Mastery Garden Views">
+          <button class="garden-tab-btn active" id="gardenTabMul" type="button" role="tab" aria-selected="true">✖️ × Grid</button>
+          <button class="garden-tab-btn" id="gardenTabDiv" type="button" role="tab" aria-selected="false">➗ ÷ Grid</button>
+          <button class="garden-tab-btn" id="gardenTabList" type="button" role="tab" aria-selected="false">📋 All Facts</button>
+        </div>
 
-        <div class="setting-section-title hidden" id="gardenGrowingTitle">🌿 Almost Mastered (Growing):</div>
-        <div class="garden-facts-scroll hidden" id="gardenGrowingList"></div>
+        <div id="gardenGridView" class="garden-grid-view">
+          <div class="garden-cell-info" id="gardenCellInfo">Tap any star cell to inspect a fact, or tap a row header to drill that table!</div>
+          <div class="mastery-grid-scroll">
+            <div class="mastery-grid" id="masteryGrid" role="grid" aria-label="12 by 12 mastery grid"></div>
+          </div>
+          <div class="garden-legend">
+            <span class="legend-item"><span class="legend-swatch swatch-unseen"></span> New</span>
+            <span class="legend-item"><span class="legend-swatch swatch-learning"></span> 🌱 Sprouting</span>
+            <span class="legend-item"><span class="legend-swatch swatch-growing"></span> 🌿 Growing</span>
+            <span class="legend-item"><span class="legend-swatch swatch-mastered"></span> 🌟 Mastered</span>
+          </div>
+        </div>
+
+        <div id="gardenListView" class="garden-list-view hidden">
+          <div class="setting-section-title">🌟 Mastered Superstar Facts:</div>
+          <div class="garden-facts-scroll" id="gardenMasteredList"></div>
+
+          <div class="setting-section-title hidden" id="gardenGrowingTitle">🌿 Almost Mastered (Growing):</div>
+          <div class="garden-facts-scroll hidden" id="gardenGrowingList"></div>
+        </div>
 
         <div class="modal-footer">
+          <button class="pill-btn secondary-btn hidden" id="gardenTrickyBtn" type="button">🎯 Practice Tricky Facts</button>
           <button class="pill-btn primary-btn" id="closeGardenOkBtn">Keep Growing Facts! 💫</button>
         </div>
       </div>
@@ -464,6 +495,9 @@
             </div>
           </div>
 
+          <!-- Table Mastery Crowns Bar -->
+          <div class="sky-table-mastery-bar" id="skyTableMasteryBar"></div>
+
           <!-- Bottom Constellation Quick-Jump Ribbon -->
           <div class="constellation-ribbon-container">
             <span class="ribbon-label">Constellations in Your Sky:</span>
@@ -479,6 +513,26 @@
         <div class="constellation-footer-info">
           <span id="constellationDaysCount">1 of 14 Constellations Shining 🌟</span>
           <span class="constellation-badge" id="currentRankBadge">🦄 Celestial Apprentice</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table Mastery Bonus Constellation Modal -->
+    <div class="modal-backdrop hidden" id="tableMasteryModal" role="dialog" aria-modal="true" aria-labelledby="tableMasteryTitle">
+      <div class="modal-card celebration-card table-mastery-card">
+        <div class="celebration-mascot-jump">👑✨🌌</div>
+        <h2 class="celebration-title" id="tableMasteryTitle">TABLE MASTERED!</h2>
+        <p class="celebration-subtitle" id="tableMasterySubtitle">You mastered every fact in the 7× table!</p>
+        <div class="badge-frame constellation-forge-frame">
+          <canvas id="tableMasteryCanvas" width="480" height="280" role="img" aria-label="Bonus forged constellation"></canvas>
+        </div>
+        <div class="constellation-reward-preview">
+          <h4 id="tableMasteryConstTitle" class="celeb-const-title">🎵 LYRA — The Celestial Harp</h4>
+          <p id="tableMasteryConstStar" class="celeb-const-star">🌟 Key Star: Vega</p>
+        </div>
+        <div class="celebration-actions">
+          <button id="tableMasterySkyBtn" class="pill-btn primary-btn pulse-glow" type="button">🌌 View Sky Gallery</button>
+          <button id="tableMasteryCloseBtn" class="pill-btn secondary-btn" type="button">Keep Playing! 🚀</button>
         </div>
       </div>
     </div>
@@ -528,7 +582,7 @@
           <div class="setting-row">
             <select id="modalDifficultySelect" class="styled-select" style="width: 100%;">
               <option value="gentle">🐣 Easy Mode (within 10, basic tables)</option>
-              <option value="medium" selected>🎮 Normal (Grade 3 standard: within 20, tables 0-10)</option>
+              <option value="medium" selected>🎮 Normal (Grade 3 standard: sums to 20, through 12×12 &amp; 144÷12)</option>
               <option value="challenge">👾 Boss Mode (within 100, tables 0-12)</option>
               <option value="custom">🛠️ Custom (Use checkboxes below)</option>
             </select>

@@ -9,18 +9,21 @@ Designed for young math explorers (around 8 years old) to enjoy seamlessly on bo
 ## ✨ Features
 
 - 👋 **Your Personal Quest**: The first visit asks "What's your name, player?" The name appears in the title, cheers, buddy lines, Trophy Room, and badges, and can be changed anytime in ⚙️ Settings.
-- ⏱️ **5-Minute Daily Quest**: A friendly countdown timer with a circular starlight progress ring that adapts across addition, subtraction, multiplication, and division facts.
-- 🎲 **Quick Mode Picker**: One tap for Mixed, Add, Subtract, Multiply, or Divide, plus 🐣 Easy, 🎮 Normal, or 👾 Boss Mode levels.
+- ⏱️ **5-Minute Daily Quest**: A friendly countdown timer with a circular starlight progress ring that balances evenly across addition, subtraction, multiplication, and division facts.
+- 🎲 **Quick Mode Picker**: One tap for Mixed, Add, Subtract, Multiply, or Divide, plus 🐣 Easy, 🎮 Normal (Grade 3 standard through **12×12** & **144÷12**), or 👾 Boss Mode levels.
+- ❓ **Mystery Mode & 🎯 Tricky Facts**: Toggle **Mystery** right on the main bar for missing-number equations (`7 × □ = 56`, `56 ÷ □ = 7`, `□ + 8 = 15`), or tap **Tricky** to drill the exact facts that need extra love.
 - 🎯 **Drill Mode** (multi-select, remembered between visits):
   - **✖️ Times tables**: pick any tables from 0 to 12 (e.g. 6s, 7s & 8s), each from × 0 all the way to × 12.
   - **➗ Division divisors**: pick any divisors from ÷1 to ÷12 (exact whole-number quotients, never divide by 0).
   - **➕ Addition strategies**: +1 / +2, Doubles, Near Doubles, Ten Pairs, Over 10, and +10.
   - **➖ Subtraction strategies**: −1 / −2, From 10, Halves, −9 / −10, and Across 10.
 - 💡 **Visual Hint System ("Show Me!")**:
+  - **Fact Family Triangles**: Multiplication, division, and Mystery hints show the 3-number triangle linking `×` and `÷`.
   - **Multiplication**: Buddy-filled array grids ($a \text{ rows} \times b \text{ columns}$) with number-sense chunking tips (e.g. *"Friendly Chunk: $5 \times 7 = 35$. Now add 1 more 7!"*).
   - **Division**: Equal-group buddy pods with Group 1 highlighted plus division strategy tips (think multiplication, half & half-again, skip-counting, and friendly chunks).
   - **Addition**: Visual ten-frames demonstrating the *"make a 10"* strategy (and tens/ones split cards for Boss Mode sums over 20).
   - **Subtraction**: Visual removal dots and think-addition hints ($b + \text{?} = a$), plus friendly-jump lines for numbers over 20.
+- 🌱 **12×12 Mastery Star Grid & Table Crowns**: Open the Mastery Garden to view color-coded 12×12 `×` and `÷` sticker grids (tap any row header to drill that table). Mastering all 12 facts of any `×` or `÷` table awards a golden crown badge in the Sky Gallery **and** forges a bonus constellation!
   - **Hints teach, they don't tell**: Show Me unlocks (🔒 → 💡) only after one real try, and every hint stops one step short of the answer so the player finishes it.
   - A fact answered after peeking stays at Lv.1 for more practice instead of counting toward Mastered.
 - 🌌 **Constellation Forge & Celestial Sky Gallery**: Every finished daily quest forges a real, meaningful astronomical constellation (Lyra, Ursa Major, Orion, Cassiopeia, Cygnus, Leo, Pegasus, Canis Major, Monoceros, Taurus, Ursa Minor, Phoenix, Draco, Delphinus) with an animated star-by-star drawing ceremony and astronomy lore. Students can then explore their personal **Night Sky Gallery** where each unlocked constellation shines simultaneously across the celestial firmament (with pan/zoom, interactive spotlight cards, a Cards Codex, and one-tap high-res picture saving!).

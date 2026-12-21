@@ -395,9 +395,11 @@ class ConstellationManager {
   constructor() {
     this.storageKey = 'lyra_unlocked_constellations_v2';
     this.historyKey = 'lyra_constellation_history_v2';
+    this.tableMasteryKey = 'lyra_mastered_tables_v1';
     this.catalog = CONSTELLATIONS_CATALOG;
     this.unlockedIds = this.loadUnlocked();
     this.history = this.loadHistory();
+    this.masteredTables = this.loadMasteredTables();
     this.selectedId = this.unlockedIds[0] || 'lyra';
 
     // Sky viewport pan and zoom
@@ -469,6 +471,55 @@ class ConstellationManager {
     try {
       localStorage.setItem(this.historyKey, JSON.stringify(this.history.slice(0, 50)));
     } catch (e) {}
+  }
+
+  loadMasteredTables() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.tableMasteryKey));
+      if (Array.isArray(saved)) return saved;
+    } catch (e) {}
+    return [];
+  }
+
+  saveMasteredTables() {
+    try {
+      localStorage.setItem(this.tableMasteryKey, JSON.stringify(this.masteredTables));
+    } catch (e) {}
+  }
+
+  recordTableMastery(opType, tableNum) {
+    const id = `${opType}_${tableNum}`;
+    if (this.masteredTables.some(t => t.id === id)) return null;
+
+    const forgeRes = this.forgeNextConstellation();
+    const tableEntry = {
+      id,
+      opType,
+      table: tableNum,
+      label: opType === 'mul' ? `${tableNum}×` : `÷${tableNum}`,
+      date: typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().split('T')[0],
+      constellationId: forgeRes.constellation.id
+    };
+    this.masteredTables.push(tableEntry);
+    this.saveMasteredTables();
+    return { tableEntry, forgeRes };
+  }
+
+  // Sync any tables already mastered in LeitnerEngine without double-forging
+  syncMasteredTablesFromEngine(mathEngine) {
+    if (!mathEngine || !mathEngine.leitner || typeof mathEngine.leitner.getAllMasteredTables !== 'function') return;
+    let changed = false;
+    mathEngine.leitner.getAllMasteredTables().forEach(entry => {
+      if (!this.masteredTables.some(t => t.id === entry.id)) {
+        this.masteredTables.push({
+          ...entry,
+          date: typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().split('T')[0],
+          constellationId: null
+        });
+        changed = true;
+      }
+    });
+    if (changed) this.saveMasteredTables();
   }
 
   getUnlocked() {
@@ -713,6 +764,30 @@ class ConstellationManager {
       ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.1, alpha)})`;
       ctx.fillRect(s.x * w, s.y * h, s.size, s.size);
     });
+
+    // Golden supernova crown stars around the sky border — one per mastered ×/÷ table
+    if (this.masteredTables && this.masteredTables.length > 0) {
+      ctx.save();
+      this.masteredTables.forEach((t, idx) => {
+        const edge = idx % 4;
+        const frac = 0.08 + ((Math.sin(idx * 97.3 + 1.1) * 0.5 + 0.5) * 0.84);
+        const sx = edge === 0 || edge === 2 ? frac * w : (edge === 1 ? w - 22 : 22);
+        const sy = edge === 1 || edge === 3 ? frac * h : (edge === 0 ? 22 : h - 22);
+        const pulse = 0.75 + 0.25 * Math.sin(nowTime * 2.4 + idx);
+        const r = 6 * pulse;
+        ctx.fillStyle = '#ffd166';
+        ctx.shadowColor = '#ffd166';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - r);
+        ctx.quadraticCurveTo(sx, sy, sx + r, sy);
+        ctx.quadraticCurveTo(sx, sy, sx, sy + r);
+        ctx.quadraticCurveTo(sx, sy, sx - r, sy);
+        ctx.quadraticCurveTo(sx, sy, sx, sy - r);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
 
     // Apply pan and zoom transforms
     ctx.save();
@@ -964,7 +1039,10 @@ class ConstellationManager {
 
     ctx.font = '600 14px system-ui, -apple-system, sans-serif';
     ctx.fillStyle = '#bae6fd';
-    ctx.fillText(`${this.unlockedIds.length} of ${this.catalog.length} Constellations Shining ✨`, 58, 94);
+    const tableSuffix = (this.masteredTables && this.masteredTables.length > 0)
+      ? ` • 👑 ${this.masteredTables.length} Tables Mastered`
+      : '';
+    ctx.fillText(`${this.unlockedIds.length} of ${this.catalog.length} Constellations Shining ✨${tableSuffix}`, 58, 94);
 
     ctx.restore();
 

@@ -97,7 +97,9 @@ class BadgeMaker {
   }
 
   factLabel(problem) {
-    return `${problem.num1} ${problem.opSymbol} ${problem.num2}`;
+    const a = problem.baseNum1 !== undefined ? problem.baseNum1 : problem.num1;
+    const b = problem.baseNum2 !== undefined ? problem.baseNum2 : problem.num2;
+    return `${a} ${problem.opSymbol} ${b}`;
   }
 
   // =========================================================================
@@ -128,14 +130,17 @@ class BadgeMaker {
     this.log.stretches++;
     const entry = this.log.missed[problem.factKey] || { count: 0 };
     entry.count++;
+    const a = problem.baseNum1 !== undefined ? problem.baseNum1 : problem.num1;
+    const b = problem.baseNum2 !== undefined ? problem.baseNum2 : problem.num2;
+    const ans = problem.baseAnswer !== undefined ? problem.baseAnswer : problem.answer;
     entry.label = this.factLabel(problem);
-    entry.answer = problem.answer;
+    entry.answer = ans;
     entry.problem = {
       opType: problem.opType,
       opSymbol: problem.opSymbol,
-      num1: problem.num1,
-      num2: problem.num2,
-      answer: problem.answer
+      num1: a,
+      num2: b,
+      answer: ans
     };
     this.log.missed[problem.factKey] = entry;
     this.save();

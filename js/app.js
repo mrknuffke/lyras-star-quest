@@ -123,6 +123,9 @@ class StarQuestApp {
     // Quick Operation & Difficulty Bars
     this.quickOpGroup = document.getElementById('quickOpGroup');
     this.quickDifficultyGroup = document.getElementById('quickDifficultyGroup');
+    this.mysteryToggleBtn = document.getElementById('mysteryToggleBtn');
+    this.trickyToggleBtn = document.getElementById('trickyToggleBtn');
+    this.trickyCountBadge = document.getElementById('trickyCountBadge');
     this.tableDrillBar = document.getElementById('tableDrillBar');
     this.tableDrillGroup = document.getElementById('tableDrillGroup');
 
@@ -132,9 +135,12 @@ class StarQuestApp {
     this.opBadgeIcon = document.getElementById('opBadgeIcon');
     this.opBadgeText = document.getElementById('opBadgeText');
     this.leitnerBoxBadge = document.getElementById('leitnerBoxBadge');
+    this.equationRow = document.getElementById('equationRow');
     this.firstNumEl = document.getElementById('firstNum');
     this.secondNumEl = document.getElementById('secondNum');
     this.mathOpEl = document.getElementById('mathOp');
+    this.mathEqualsEl = document.getElementById('mathEquals');
+    this.resultNumEl = document.getElementById('resultNum');
     this.answerSlot = document.getElementById('answerSlot');
     this.answerTextEl = document.getElementById('answerText');
     this.feedbackBanner = document.getElementById('feedbackBanner');
@@ -239,6 +245,28 @@ class StarQuestApp {
     this.gardenMasteredList = document.getElementById('gardenMasteredList');
     this.gardenGrowingTitle = document.getElementById('gardenGrowingTitle');
     this.gardenGrowingList = document.getElementById('gardenGrowingList');
+    this.gardenTabMul = document.getElementById('gardenTabMul');
+    this.gardenTabDiv = document.getElementById('gardenTabDiv');
+    this.gardenTabList = document.getElementById('gardenTabList');
+    this.gardenGridView = document.getElementById('gardenGridView');
+    this.gardenListView = document.getElementById('gardenListView');
+    this.masteryGrid = document.getElementById('masteryGrid');
+    this.gardenCellInfo = document.getElementById('gardenCellInfo');
+    this.gardenTrickyBtn = document.getElementById('gardenTrickyBtn');
+    this.gardenTab = 'mul';
+
+    this.skyTableMasteryBar = document.getElementById('skyTableMasteryBar');
+
+    this.tableMasteryModal = document.getElementById('tableMasteryModal');
+    this.tableMasteryTitle = document.getElementById('tableMasteryTitle');
+    this.tableMasterySubtitle = document.getElementById('tableMasterySubtitle');
+    this.tableMasteryCanvas = document.getElementById('tableMasteryCanvas');
+    this.tableMasteryConstTitle = document.getElementById('tableMasteryConstTitle');
+    this.tableMasteryConstStar = document.getElementById('tableMasteryConstStar');
+    this.tableMasterySkyBtn = document.getElementById('tableMasterySkyBtn');
+    this.tableMasteryCloseBtn = document.getElementById('tableMasteryCloseBtn');
+    this.tableMasteryAnimTimer = null;
+    this.pausedByTableMastery = false;
 
     this.welcomeModal = document.getElementById('welcomeModal');
     this.welcomeForm = document.getElementById('welcomeForm');
@@ -293,11 +321,16 @@ class StarQuestApp {
     });
     this.updateDrillBar();
 
-    // 5. Sticky Difficulty Preset
+    // 5. Sticky Difficulty Preset + Mystery & Tricky Mode toggles
     const currentDiff = window.mathEngine.settings.difficulty || 'medium';
     this.quickDifficultyGroup.querySelectorAll('.diff-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.diff === currentDiff);
     });
+    this.syncModeTogglePills();
+    this.updateTrickyCount();
+    if (window.constellationManager) {
+      window.constellationManager.syncMasteredTablesFromEngine(window.mathEngine);
+    }
 
     // 6. Streak & constellation tracking
     const todayStr = localDateStr();
@@ -413,9 +446,82 @@ class StarQuestApp {
       };
       if (window.easterEggs) window.easterEggs.showMascotMessage(messages[op] || '', 2500);
 
+      this.syncModeTogglePills();
       this.updateDrillBar();
       this.nextProblem();
     });
+
+    // Mystery Mode & Tricky Facts toggles
+    if (this.mysteryToggleBtn) {
+      this.mysteryToggleBtn.addEventListener('click', () => {
+        const next = !window.mathEngine.settings.mysteryMode;
+        window.mathEngine.setMysteryMode(next);
+        this.syncModeTogglePills();
+        if (window.soundEngine) window.soundEngine.playKeyClick();
+        if (window.easterEggs) {
+          window.easterEggs.showMascotMessage(
+            next ? '❓ Mystery Mode ON! Find the missing number!' : '✨ Mystery Mode OFF! Back to classic equations.',
+            2600
+          );
+        }
+        this.nextProblem();
+      });
+    }
+
+    const toggleTrickyMode = () => {
+      const currentlyOn = !!window.mathEngine.settings.trickyMode;
+      const trickyCount = window.mathEngine.getTrickyPool().length;
+      if (!currentlyOn && trickyCount === 0) {
+        if (window.soundEngine) window.soundEngine.playKeyClick();
+        if (window.easterEggs) {
+          window.easterEggs.showMascotMessage("✨ No tricky facts right now — you're crushing it!", 2600);
+        }
+        return false;
+      }
+      const next = !currentlyOn;
+      window.mathEngine.setTrickyMode(next);
+      this.syncModeTogglePills();
+      this.updateDrillBar();
+      if (window.soundEngine) window.soundEngine.playKeyClick();
+      if (window.easterEggs) {
+        window.easterEggs.showMascotMessage(
+          next ? `🎯 Tricky Facts Drill! ${trickyCount} fact${trickyCount === 1 ? '' : 's'} to level up!` : '🎲 Back to regular practice!',
+          2600
+        );
+      }
+      this.nextProblem();
+      return true;
+    };
+
+    if (this.trickyToggleBtn) {
+      this.trickyToggleBtn.addEventListener('click', toggleTrickyMode);
+    }
+    if (this.gardenTrickyBtn) {
+      this.gardenTrickyBtn.addEventListener('click', () => {
+        if (!window.mathEngine.settings.trickyMode) {
+          if (toggleTrickyMode()) this.closeGardenModal();
+        } else {
+          this.closeGardenModal();
+        }
+      });
+    }
+
+    // Mastery Garden Tabs
+    if (this.gardenTabMul) this.gardenTabMul.addEventListener('click', () => this.switchGardenTab('mul'));
+    if (this.gardenTabDiv) this.gardenTabDiv.addEventListener('click', () => this.switchGardenTab('div'));
+    if (this.gardenTabList) this.gardenTabList.addEventListener('click', () => this.switchGardenTab('list'));
+
+    // Table Mastery Bonus Modal actions
+    if (this.tableMasteryCloseBtn) {
+      this.tableMasteryCloseBtn.addEventListener('click', () => this.closeTableMasteryModal());
+    }
+    if (this.tableMasterySkyBtn) {
+      this.tableMasterySkyBtn.addEventListener('click', () => {
+        const targetId = this.tableMasteryConstId || null;
+        this.closeTableMasteryModal();
+        this.openConstellationModal(targetId);
+      });
+    }
 
     // Drill picker (Just Multiplying / Dividing / Adding / Subtracting): tap to add or remove picks
     this.tableDrillGroup.addEventListener('click', (e) => {
@@ -450,7 +556,7 @@ class StarQuestApp {
 
       const diffMsg = {
         'gentle': '🐣 Easy Mode: Facts within 10 & cozy tables!',
-        'medium': '🎮 Normal Mode: Grade 3 standard facts!',
+        'medium': '🎮 Normal Mode: Grade 3 facts through 12×12 & 144÷12!',
         'challenge': '👾 BOSS MODE: Bigger sums and power tables!'
       };
       if (window.easterEggs) window.easterEggs.showMascotMessage(diffMsg[diff] || '', 2500);
@@ -503,7 +609,7 @@ class StarQuestApp {
       const diff = this.modalDifficultySelect.value;
       const presets = {
         gentle: { maxSum: 10, tables: [0, 1, 2, 5, 10] },
-        medium: { maxSum: 20, tables: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+        medium: { maxSum: 20, tables: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
         challenge: { maxSum: 100, tables: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }
       };
       const preset = presets[diff];
@@ -525,7 +631,8 @@ class StarQuestApp {
       [this.constellationModal, () => this.closeConstellationModal()],
       [this.galleryModal, () => this.galleryModal.classList.add('hidden')],
       [this.settingsModal, () => this.closeSettingsModal()],
-      [this.celebrationModal, () => this.celebrationModal.classList.add('hidden')]
+      [this.celebrationModal, () => this.celebrationModal.classList.add('hidden')],
+      [this.tableMasteryModal, () => this.closeTableMasteryModal()]
     ].forEach(([modal, closeFn]) => {
       if (modal) {
         modal.addEventListener('click', (e) => {
@@ -626,12 +733,46 @@ class StarQuestApp {
     }
   }
 
-  // Build the drill buttons for the current operation (hidden in Mixed mode)
+  syncModeTogglePills() {
+    const mysteryOn = !!window.mathEngine.settings.mysteryMode;
+    const trickyOn = !!window.mathEngine.settings.trickyMode;
+    if (this.mysteryToggleBtn) {
+      this.mysteryToggleBtn.classList.toggle('active', mysteryOn);
+      this.mysteryToggleBtn.setAttribute('aria-pressed', String(mysteryOn));
+    }
+    if (this.trickyToggleBtn) {
+      this.trickyToggleBtn.classList.toggle('active', trickyOn);
+      this.trickyToggleBtn.setAttribute('aria-pressed', String(trickyOn));
+    }
+  }
+
+  updateTrickyCount() {
+    const count = window.mathEngine.getTrickyPool().length;
+    if (this.trickyCountBadge) {
+      this.trickyCountBadge.textContent = String(count);
+      this.trickyCountBadge.classList.toggle('hidden', count === 0);
+    }
+    if (this.gardenTrickyBtn) {
+      this.gardenTrickyBtn.classList.toggle('hidden', count === 0);
+      this.gardenTrickyBtn.textContent = `🎯 Practice Tricky Facts (${count})`;
+    }
+    if (window.mathEngine.settings.trickyMode && count === 0) {
+      window.mathEngine.setTrickyMode(false);
+      this.syncModeTogglePills();
+      this.updateDrillBar();
+      if (window.easterEggs) {
+        window.easterEggs.showMascotMessage('🎉 All Tricky Facts leveled up! You did it!', 3000);
+      }
+    }
+  }
+
+  // Build the drill buttons for the current operation (hidden in Mixed or Tricky mode)
   updateDrillBar() {
     const engine = window.mathEngine;
     const op = engine.settings.selectedOp;
-    this.tableDrillBar.classList.toggle('hidden', op === 'mixed');
-    if (op === 'mixed') return;
+    const hideBar = op === 'mixed' || !!engine.settings.trickyMode;
+    this.tableDrillBar.classList.toggle('hidden', hideBar);
+    if (hideBar) return;
 
     const picks = engine.settings.drills[op] || [];
     let options;
@@ -705,7 +846,8 @@ class StarQuestApp {
       this.constellationModal,
       this.settingsModal,
       this.gardenModal,
-      this.galleryModal
+      this.galleryModal,
+      this.tableMasteryModal
     ].some(m => m && !m.classList.contains('hidden'));
   }
 
@@ -716,6 +858,7 @@ class StarQuestApp {
       cancelAnimationFrame(this.constellationAnimTimer);
       this.constellationAnimTimer = null;
     }
+    this.closeTableMasteryModal();
     this.closeConstellationModal();
     this.settingsModal.classList.add('hidden');
     if (this.gardenModal) this.gardenModal.classList.add('hidden');
@@ -740,15 +883,42 @@ class StarQuestApp {
     this.setHintLocked(true);
     this.renderProblem();
     this.updateMasteryCount();
+    this.updateTrickyCount();
   }
 
   renderProblem() {
     const p = this.currentProblem;
-    this.firstNumEl.textContent = p.num1;
-    this.secondNumEl.textContent = p.num2;
+    const pos = p.missingPos || 'result';
+    const baseNum1 = p.baseNum1 !== undefined ? p.baseNum1 : p.num1;
+    const baseNum2 = p.baseNum2 !== undefined ? p.baseNum2 : p.num2;
+    const baseAnswer = p.baseAnswer !== undefined ? p.baseAnswer : p.answer;
+
     this.mathOpEl.textContent = p.opSymbol;
     this.opBadgeIcon.textContent = p.badgeIcon;
-    this.opBadgeText.textContent = p.opName;
+    this.opBadgeText.textContent = pos !== 'result' ? `${p.opName} · ❓ Mystery` : p.opName;
+
+    if (this.equationRow && this.resultNumEl && this.mathEqualsEl) {
+      this.answerSlot.classList.toggle('mystery-slot', pos !== 'result');
+      if (pos === 'first') {
+        this.secondNumEl.textContent = baseNum2;
+        this.resultNumEl.textContent = baseAnswer;
+        this.resultNumEl.classList.remove('hidden');
+        this.equationRow.replaceChildren(this.answerSlot, this.mathOpEl, this.secondNumEl, this.mathEqualsEl, this.resultNumEl);
+      } else if (pos === 'second') {
+        this.firstNumEl.textContent = baseNum1;
+        this.resultNumEl.textContent = baseAnswer;
+        this.resultNumEl.classList.remove('hidden');
+        this.equationRow.replaceChildren(this.firstNumEl, this.mathOpEl, this.answerSlot, this.mathEqualsEl, this.resultNumEl);
+      } else {
+        this.firstNumEl.textContent = baseNum1;
+        this.secondNumEl.textContent = baseNum2;
+        this.resultNumEl.classList.add('hidden');
+        this.equationRow.replaceChildren(this.firstNumEl, this.mathOpEl, this.secondNumEl, this.mathEqualsEl, this.answerSlot);
+      }
+    } else {
+      this.firstNumEl.textContent = baseNum1;
+      this.secondNumEl.textContent = baseNum2;
+    }
 
     // Show Leitner box status on the problem badge
     if (this.leitnerBoxBadge) {
@@ -840,9 +1010,37 @@ class StarQuestApp {
       window.easterEggs.burstConfetti(45);
     }
 
+    // Check if completing this fact mastered an entire × or ÷ table (1–12)!
+    let newlyMasteredTable = null;
+    if (rec && rec.box === 3 && this.currentProblem.box !== 3 && window.constellationManager) {
+      const opType = this.currentProblem.opType;
+      const b1 = this.currentProblem.baseNum1 !== undefined ? this.currentProblem.baseNum1 : this.currentProblem.num1;
+      const b2 = this.currentProblem.baseNum2 !== undefined ? this.currentProblem.baseNum2 : this.currentProblem.num2;
+      let candidateTables = [];
+      if (opType === 'mul') {
+        candidateTables = [...new Set([b1, b2])].filter(n => n >= 1 && n <= 12);
+      } else if (opType === 'div') {
+        candidateTables = [b2].filter(n => n >= 1 && n <= 12);
+      }
+      for (const t of candidateTables) {
+        if (window.mathEngine.leitner.getTableMastery(opType, t).isMastered) {
+          const res = window.constellationManager.recordTableMastery(opType, t);
+          if (res) {
+            newlyMasteredTable = res;
+            this.constellationDays = res.forgeRes.totalUnlocked;
+            localStorage.setItem('lyra_constellation_days', this.constellationDays);
+            break;
+          }
+        }
+      }
+    }
+
     setTimeout(() => {
       this.challengeCard.classList.remove('correct-flash');
       this.nextProblem();
+      if (newlyMasteredTable) {
+        this.showTableMasteryModal(newlyMasteredTable.tableEntry, newlyMasteredTable.forgeRes);
+      }
     }, 550);
   }
 
@@ -1102,6 +1300,10 @@ class StarQuestApp {
     const visualContainer = document.createElement('div');
     visualContainer.className = 'help-visual-container';
 
+    if (data.triangle) {
+      this.renderFactFamilyTriangle(visualContainer, data.triangle, data);
+    }
+
     if (data.type === 'mul') {
       this.renderStarArray(visualContainer, data);
     } else if (data.type === 'div') {
@@ -1115,6 +1317,28 @@ class StarQuestApp {
     this.helpContentBody.appendChild(visualContainer);
     this.helpModal.classList.remove('hidden');
     if (window.soundEngine) window.soundEngine.playKeyClick();
+  }
+
+  renderFactFamilyTriangle(container, tri) {
+    const wrap = document.createElement('div');
+    wrap.className = 'fact-family-triangle';
+    const topCls = tri.top === '?' ? 'tri-node tri-missing' : 'tri-node';
+    const leftCls = tri.left === '?' ? 'tri-node tri-missing' : 'tri-node';
+    const rightCls = tri.right === '?' ? 'tri-node tri-missing' : 'tri-node';
+    wrap.innerHTML = `
+      <svg viewBox="0 0 220 156" width="220" height="156" role="img" aria-label="Fact family triangle with ${tri.top} at the top, ${tri.left} and ${tri.right} at the bottom">
+        <polygon points="110,24 28,134 192,134" class="tri-outline" />
+        <text x="110" y="106" text-anchor="middle" class="tri-ops">×  ÷</text>
+        <circle cx="110" cy="24" r="21" class="${topCls}" />
+        <text x="110" y="30" text-anchor="middle" class="tri-val ${tri.top === '?' ? 'tri-val-missing' : ''}">${tri.top}</text>
+        <circle cx="28" cy="134" r="21" class="${leftCls}" />
+        <text x="28" y="140" text-anchor="middle" class="tri-val ${tri.left === '?' ? 'tri-val-missing' : ''}">${tri.left}</text>
+        <circle cx="192" cy="134" r="21" class="${rightCls}" />
+        <text x="192" y="140" text-anchor="middle" class="tri-val ${tri.right === '?' ? 'tri-val-missing' : ''}">${tri.right}</text>
+      </svg>
+      <div class="tri-caption">Fact Family: top = left × right</div>
+    `;
+    container.appendChild(wrap);
   }
 
   closeHelpModal() {
@@ -1542,6 +1766,80 @@ class StarQuestApp {
     if (this.currentRankBadge) {
       this.currentRankBadge.textContent = userRank;
     }
+
+    if (this.skyTableMasteryBar) {
+      const mastered = mgr.masteredTables || [];
+      this.skyTableMasteryBar.innerHTML = '';
+      const heading = document.createElement('span');
+      heading.className = 'sky-table-mastery-label';
+      heading.textContent = mastered.length > 0
+        ? `👑 ${mastered.length}/24 Tables Mastered:`
+        : '👑 0/24 Tables Mastered — Master any 1–12 table for a bonus constellation!';
+      this.skyTableMasteryBar.appendChild(heading);
+
+      mastered.forEach(t => {
+        const pill = document.createElement('span');
+        pill.className = 'table-crown-pill';
+        pill.textContent = `👑 ${t.label}`;
+        this.skyTableMasteryBar.appendChild(pill);
+      });
+    }
+  }
+
+  showTableMasteryModal(tableEntry, forgeRes) {
+    if (!this.tableMasteryModal) return;
+    if (!this.isPaused && !this.questCompletedToday) {
+      this.pausedByTableMastery = true;
+      this.isPaused = true;
+    }
+    this.tableMasteryConstId = forgeRes.constellation.id;
+    const isMul = tableEntry.opType === 'mul';
+    if (this.tableMasteryTitle) {
+      this.tableMasteryTitle.textContent = `👑 ${tableEntry.label} MASTERED!`;
+    }
+    if (this.tableMasterySubtitle) {
+      this.tableMasterySubtitle.textContent = isMul
+        ? `You mastered every fact in the ${tableEntry.label} table! Bonus constellation unlocked!`
+        : `You mastered every ${tableEntry.label} division fact! Bonus constellation unlocked!`;
+    }
+    if (this.tableMasteryConstTitle) {
+      this.tableMasteryConstTitle.textContent = `${forgeRes.constellation.icon} ${forgeRes.constellation.name.toUpperCase()} — ${forgeRes.constellation.english}`;
+    }
+    if (this.tableMasteryConstStar) {
+      this.tableMasteryConstStar.textContent = `🌟 Key Star: ${forgeRes.constellation.bestStar}`;
+    }
+
+    this.tableMasteryModal.classList.remove('hidden');
+    if (window.soundEngine) window.soundEngine.playConstellationComplete();
+    if (window.easterEggs) window.easterEggs.burstConfetti(90, ['#ffd166', forgeRes.constellation.color, '#00f5d4']);
+
+    if (this.tableMasteryCanvas && window.constellationManager) {
+      if (this.tableMasteryAnimTimer) cancelAnimationFrame(this.tableMasteryAnimTimer);
+      const start = performance.now();
+      const duration = 1600;
+      const frame = (now) => {
+        const progress = Math.min(1, (now - start) / duration);
+        window.constellationManager.drawSingleConstellation(this.tableMasteryCanvas, forgeRes.constellation, progress, { showStarNames: true });
+        if (progress < 1) {
+          this.tableMasteryAnimTimer = requestAnimationFrame(frame);
+        } else {
+          this.tableMasteryAnimTimer = null;
+        }
+      };
+      this.tableMasteryAnimTimer = requestAnimationFrame(frame);
+    }
+  }
+
+  closeTableMasteryModal() {
+    if (this.tableMasteryAnimTimer) {
+      cancelAnimationFrame(this.tableMasteryAnimTimer);
+      this.tableMasteryAnimTimer = null;
+    }
+    if (this.tableMasteryModal) this.tableMasteryModal.classList.add('hidden');
+    if (this.pausedByTableMastery) {
+      this.pausedByTableMastery = false;
+      this.isPaused = false;
+    }
   }
 
   setSkyViewMode(mode) {
@@ -1833,8 +2131,112 @@ class StarQuestApp {
       });
     }
 
+    this.updateTrickyCount();
+    this.switchGardenTab(this.gardenTab || 'mul', true);
     this.gardenModal.classList.remove('hidden');
     if (window.soundEngine) window.soundEngine.playKeyClick();
+  }
+
+  switchGardenTab(tab, silent = false) {
+    this.gardenTab = tab;
+    if (!silent && window.soundEngine) window.soundEngine.playKeyClick();
+
+    const tabs = [
+      [this.gardenTabMul, 'mul'],
+      [this.gardenTabDiv, 'div'],
+      [this.gardenTabList, 'list']
+    ];
+    tabs.forEach(([el, name]) => {
+      if (!el) return;
+      const active = tab === name;
+      el.classList.toggle('active', active);
+      el.setAttribute('aria-selected', String(active));
+    });
+
+    const showGrid = tab === 'mul' || tab === 'div';
+    if (this.gardenGridView) this.gardenGridView.classList.toggle('hidden', !showGrid);
+    if (this.gardenListView) this.gardenListView.classList.toggle('hidden', showGrid);
+    if (showGrid) this.renderMasteryGrid(tab);
+  }
+
+  renderMasteryGrid(opType) {
+    if (!this.masteryGrid) return;
+    const leitner = window.mathEngine.leitner;
+    const isMul = opType === 'mul';
+    this.masteryGrid.innerHTML = '';
+
+    if (this.gardenCellInfo) {
+      this.gardenCellInfo.textContent = isMul
+        ? 'Tap a star cell to inspect a × fact, or tap a row number to drill that table!'
+        : 'Tap a star cell to inspect a ÷ fact, or tap a divisor row to drill it!';
+    }
+
+    // Top-left corner header
+    const corner = document.createElement('div');
+    corner.className = 'mg-header mg-corner';
+    corner.textContent = isMul ? '×' : '÷';
+    this.masteryGrid.appendChild(corner);
+
+    // Column headers (1..12)
+    for (let c = 1; c <= 12; c++) {
+      const ch = document.createElement('div');
+      ch.className = 'mg-header';
+      ch.textContent = isMul ? String(c) : `=${c}`;
+      this.masteryGrid.appendChild(ch);
+    }
+
+    const statusIcons = { unseen: '·', learning: '🌱', growing: '🌿', mastered: '★' };
+    const statusLabels = { unseen: 'New', learning: 'Lv.1 Sprouting', growing: 'Lv.2 Growing', mastered: 'MAX Mastered' };
+
+    for (let r = 1; r <= 12; r++) {
+      const tm = leitner.getTableMastery(opType, r);
+      const rowBtn = document.createElement('button');
+      rowBtn.type = 'button';
+      rowBtn.className = `mg-header mg-row-btn${tm.isMastered ? ' row-mastered' : ''}`;
+      rowBtn.textContent = isMul ? `${r}` : `÷${r}`;
+      rowBtn.title = `Drill ${isMul ? `${r}s` : `÷${r}s`} (${tm.masteredCount}/12 mastered)`;
+      rowBtn.addEventListener('click', () => {
+        window.mathEngine.setOperation(opType);
+        window.mathEngine.settings.drills[opType] = [r];
+        window.mathEngine.saveSettings(window.mathEngine.settings);
+        this.quickOpGroup.querySelectorAll('.op-pill').forEach(p => {
+          p.classList.toggle('active', p.dataset.op === opType);
+        });
+        this.syncModeTogglePills();
+        this.updateDrillBar();
+        this.closeGardenModal();
+        if (window.easterEggs) {
+          window.easterEggs.showMascotMessage(`🎯 Drilling the ${isMul ? `${r}s` : `÷${r}s`}!`, 2500);
+        }
+        this.nextProblem();
+      });
+      this.masteryGrid.appendChild(rowBtn);
+
+      for (let c = 1; c <= 12; c++) {
+        const a = isMul ? r : r * c;
+        const b = isMul ? c : r;
+        const ans = isMul ? r * c : c;
+        const status = leitner.getFactStatus(opType, a, b);
+        const key = leitner.getFactKey(opType, a, b);
+        const rec = leitner.masteryMap[key];
+        const eq = `${a} ${isMul ? '×' : '÷'} ${b} = ${ans}`;
+
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = `mg-cell mg-${status}`;
+        cell.textContent = statusIcons[status];
+        cell.title = `${eq} — ${statusLabels[status]}`;
+        cell.setAttribute('aria-label', `${eq}, ${statusLabels[status]}`);
+        cell.addEventListener('click', () => {
+          if (window.soundEngine) window.soundEngine.playKeyClick();
+          if (this.gardenCellInfo) {
+            const streakNote = rec ? ` (streak ${rec.streak}, misses ${rec.wrong})` : '';
+            this.gardenCellInfo.textContent = `${eq} • ${statusLabels[status]}${streakNote}`;
+          }
+        });
+        this.masteryGrid.appendChild(cell);
+      }
+    }
   }
 
   closeGardenModal() {

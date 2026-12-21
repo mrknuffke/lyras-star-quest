@@ -83,6 +83,67 @@ class LeitnerEngine {
     return this.getRecord(factKey).box;
   }
 
+  // Returns 'unseen' | 'learning' | 'growing' | 'mastered' without creating empty records
+  getFactStatus(opType, num1, num2) {
+    const key = this.getFactKey(opType, num1, num2);
+    const rec = this.masteryMap[key];
+    if (!rec || (rec.correct === 0 && rec.wrong === 0)) return 'unseen';
+    if (rec.box === 3) return 'mastered';
+    if (rec.box === 2) return 'growing';
+    return 'learning';
+  }
+
+  // Returns tricky facts: Box 1 facts that have been missed, falling back to Box 2 missed facts
+  getTrickyFacts() {
+    const entries = Object.entries(this.masteryMap)
+      .filter(([, rec]) => rec && rec.wrong > 0 && rec.box === 1);
+    const fallback = entries.length > 0
+      ? entries
+      : Object.entries(this.masteryMap).filter(([, rec]) => rec && rec.wrong > 0 && rec.box < 3);
+
+    return fallback
+      .sort((a, b) => (b[1].wrong - a[1].wrong) || ((b[1].lastSeen || 0) - (a[1].lastSeen || 0)))
+      .map(([factKey, rec]) => ({ factKey, rec }));
+  }
+
+  // Progress for one × or ÷ table across 1..12
+  getTableMastery(opType, tableNum) {
+    let masteredCount = 0;
+    for (let n = 1; n <= 12; n++) {
+      const key = opType === 'mul'
+        ? this.getFactKey('mul', tableNum, n)
+        : this.getFactKey('div', tableNum * n, tableNum);
+      if (this.masteryMap[key] && this.masteryMap[key].box === 3) {
+        masteredCount++;
+      }
+    }
+    return {
+      opType,
+      table: tableNum,
+      masteredCount,
+      total: 12,
+      isMastered: masteredCount === 12
+    };
+  }
+
+  // All fully mastered × and ÷ tables (1..12)
+  getAllMasteredTables() {
+    const out = [];
+    ['mul', 'div'].forEach(opType => {
+      for (let t = 1; t <= 12; t++) {
+        if (this.getTableMastery(opType, t).isMastered) {
+          out.push({
+            id: `${opType}_${t}`,
+            opType,
+            table: t,
+            label: opType === 'mul' ? `${t}×` : `÷${t}`
+          });
+        }
+      }
+    });
+    return out;
+  }
+
   // Summary counts for the Star Garden
   getMasteryStats(activeKeys = null) {
     let box1 = 0, box2 = 0, box3 = 0;
@@ -164,9 +225,11 @@ class MathEngine {
         div: true
       },
       addMaxSum: 20,
-      mulTables: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      mulTables: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
       // Drill picks per operation (empty = All). mul: tables 0-12; div: divisors 1-12; add/sub: DRILL_GROUPS ids
-      drills: { mul: [], div: [], add: [], sub: [] }
+      drills: { mul: [], div: [], add: [], sub: [] },
+      mysteryMode: false,
+      trickyMode: false
     };
   }
 
@@ -194,6 +257,24 @@ class MathEngine {
       this.settings.customOps.div = true;
       changed = true;
     }
+    if (!this.settings.grade3Tables12Migrated) {
+      this.settings.grade3Tables12Migrated = true;
+      if ((this.settings.difficulty || 'medium') === 'medium') {
+        const tables = Array.isArray(this.settings.mulTables) ? this.settings.mulTables : [];
+        if (!tables.includes(11) || !tables.includes(12)) {
+          this.settings.mulTables = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        }
+      }
+      changed = true;
+    }
+    if (this.settings.mysteryMode === undefined) {
+      this.settings.mysteryMode = false;
+      changed = true;
+    }
+    if (this.settings.trickyMode === undefined) {
+      this.settings.trickyMode = false;
+      changed = true;
+    }
     if (changed) this.saveSettings(this.settings);
   }
 
@@ -204,7 +285,50 @@ class MathEngine {
 
   setOperation(op) {
     this.settings.selectedOp = op;
+    this.settings.trickyMode = false;
     this.saveSettings(this.settings);
+  }
+
+  setMysteryMode(enabled) {
+    this.settings.mysteryMode = !!enabled;
+    this.saveSettings(this.settings);
+  }
+
+  setTrickyMode(enabled) {
+    this.settings.trickyMode = !!enabled;
+    this.saveSettings(this.settings);
+  }
+
+  getTrickyPool() {
+    const out = [];
+    this.leitner.getTrickyFacts().forEach(({ factKey, rec }) => {
+      const [opType, aStr, bStr] = factKey.split('_');
+      const a = parseInt(aStr, 10);
+      const b = parseInt(bStr, 10);
+      if (Number.isNaN(a) || Number.isNaN(b)) return;
+      if (opType === 'mul') {
+        out.push({
+          opType: 'mul', opSymbol: '×', opName: 'Multiplication', badgeIcon: '✖️',
+          num1: a, num2: b, answer: a * b, factKey, box: rec.box
+        });
+      } else if (opType === 'div' && b >= 1 && a % b === 0) {
+        out.push({
+          opType: 'div', opSymbol: '÷', opName: 'Division', badgeIcon: '➗',
+          num1: a, num2: b, answer: a / b, factKey, box: rec.box
+        });
+      } else if (opType === 'add') {
+        out.push({
+          opType: 'add', opSymbol: '+', opName: 'Addition', badgeIcon: '➕',
+          num1: a, num2: b, answer: a + b, factKey, box: rec.box
+        });
+      } else if (opType === 'sub') {
+        out.push({
+          opType: 'sub', opSymbol: '−', opName: 'Subtraction', badgeIcon: '➖',
+          num1: a, num2: b, answer: a - b, factKey, box: rec.box
+        });
+      }
+    });
+    return out;
   }
 
   // Toggle one drill pick on/off for an operation; 'all' clears the picks
@@ -263,7 +387,7 @@ class MathEngine {
       this.settings.mulTables = [0, 1, 2, 5, 10];
     } else if (diff === 'medium') {
       this.settings.addMaxSum = 20;
-      this.settings.mulTables = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+      this.settings.mulTables = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
     } else if (diff === 'challenge') {
       this.settings.addMaxSum = 100;
       this.settings.mulTables = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -298,7 +422,7 @@ class MathEngine {
         const t = parseInt(labFilter.table, 10);
         tables = t === 0 ? [0, 1] : [t];
       }
-      let maxB = (this.settings.difficulty === 'gentle') ? 5 : ((this.settings.difficulty === 'challenge') ? 12 : 10);
+      let maxB = (this.settings.difficulty === 'gentle') ? 5 : 12;
 
       // Times-table drill: the picked tables, all the way from × 0 to × 12
       const drill = labFilter ? null : this.activeDrill;
@@ -329,7 +453,7 @@ class MathEngine {
     if (opsToInclude.includes('div')) {
       let divisors = (this.settings.mulTables || [1, 2, 3, 4, 5, 10]).filter(d => d >= 1);
       if (divisors.length === 0) divisors = [1, 2, 5, 10];
-      let maxQ = (this.settings.difficulty === 'gentle') ? 5 : ((this.settings.difficulty === 'challenge') ? 12 : 10);
+      let maxQ = (this.settings.difficulty === 'gentle') ? 5 : 12;
 
       if (drill && drill.op === 'div') {
         const picked = drill.picks.filter(d => d >= 1);
@@ -551,69 +675,115 @@ class MathEngine {
       }
     }
 
-    return candidates;
+    // Deduplicate commutative pairs (mul/add) so e.g. 6×7 isn't weighted 2× against 6×6
+    const seenKeys = new Set();
+    return candidates.filter(c => {
+      if (seenKeys.has(c.factKey)) return false;
+      seenKeys.add(c.factKey);
+      return true;
+    });
   }
 
-  // Select next problem using Leitner weighted sampling:
+  // Select next problem using balanced op selection (Mixed) + Leitner weighted sampling:
   // Box 1 (Sprouting/Struggled): 60% probability weight
   // Box 2 (Growing):             25% probability weight
   // Box 3 (Mastered):            15% probability weight
   generateProblem(mode = 'daily', labFilter = null) {
-    const pool = this.getCandidatePool(labFilter);
-    if (pool.length === 0) {
-      return {
-        id: 'fallback_1x1',
-        opType: 'mul',
-        opSymbol: '×',
-        opName: 'Multiplication',
-        badgeIcon: '✖️',
-        num1: 2,
-        num2: 2,
-        answer: 4,
-        expectedLength: 1,
-        factKey: 'mul_2_2',
-        box: 1
-      };
+    let workingPool = null;
+
+    if (!labFilter && this.settings.trickyMode) {
+      const trickyPool = this.getTrickyPool();
+      if (trickyPool.length > 0) {
+        workingPool = trickyPool;
+      } else {
+        this.settings.trickyMode = false;
+        this.saveSettings(this.settings);
+      }
     }
 
-    // Separate into Leitner boxes
-    const box1 = [];
-    const box2 = [];
-    const box3 = [];
-
-    pool.forEach(item => {
-      const box = this.leitner.getBox(item.factKey);
-      item.box = box;
-      if (box === 3) box3.push(item);
-      else if (box === 2) box2.push(item);
-      else box1.push(item);
-    });
-
-    // Roll weighted probability
-    const roll = Math.random();
-    let chosenList = box1;
-
-    if (roll < 0.60 && box1.length > 0) {
-      chosenList = box1;
-    } else if (roll < 0.85 && box2.length > 0) {
-      chosenList = box2;
-    } else if (box3.length > 0) {
-      chosenList = box3;
-    } else if (box1.length > 0) {
-      chosenList = box1;
-    } else if (box2.length > 0) {
-      chosenList = box2;
-    } else {
-      chosenList = pool;
-    }
-
-    // Pick random from chosen box, avoiding immediate repetition
     let selected;
-    let attempts = 0;
-    do {
-      selected = chosenList[Math.floor(Math.random() * chosenList.length)];
-      attempts++;
-    } while (this.lastProblem && selected.factKey === this.lastProblem.factKey && attempts < 10 && chosenList.length > 1);
+    if (workingPool) {
+      let attempts = 0;
+      do {
+        selected = workingPool[Math.floor(Math.random() * workingPool.length)];
+        attempts++;
+      } while (this.lastProblem && selected.factKey === this.lastProblem.factKey && attempts < 10 && workingPool.length > 1);
+    } else {
+      const pool = this.getCandidatePool(labFilter);
+      if (pool.length === 0) {
+        return {
+          id: 'fallback_1x1',
+          opType: 'mul',
+          opSymbol: '×',
+          opName: 'Multiplication',
+          badgeIcon: '✖️',
+          num1: 2,
+          num2: 2,
+          answer: 4,
+          baseNum1: 2,
+          baseNum2: 2,
+          baseAnswer: 4,
+          missingPos: 'result',
+          expectedLength: 1,
+          factKey: 'mul_2_2',
+          box: 1
+        };
+      }
+
+      const activeOp = (labFilter && labFilter.op) ? labFilter.op : (this.settings.selectedOp || 'mixed');
+      let opPool = pool;
+      if (activeOp === 'mixed') {
+        const byOp = {};
+        pool.forEach(item => {
+          if (!byOp[item.opType]) byOp[item.opType] = [];
+          byOp[item.opType].push(item);
+        });
+        const availableOps = Object.keys(byOp);
+        const chosenOp = availableOps[Math.floor(Math.random() * availableOps.length)];
+        opPool = byOp[chosenOp];
+      }
+
+      // Separate into Leitner boxes
+      const box1 = [];
+      const box2 = [];
+      const box3 = [];
+
+      opPool.forEach(item => {
+        const box = this.leitner.getBox(item.factKey);
+        item.box = box;
+        if (box === 3) box3.push(item);
+        else if (box === 2) box2.push(item);
+        else box1.push(item);
+      });
+
+      // Roll weighted probability
+      const roll = Math.random();
+      let chosenList = box1;
+
+      if (roll < 0.60 && box1.length > 0) {
+        chosenList = box1;
+      } else if (roll < 0.85 && box2.length > 0) {
+        chosenList = box2;
+      } else if (box3.length > 0) {
+        chosenList = box3;
+      } else if (box1.length > 0) {
+        chosenList = box1;
+      } else if (box2.length > 0) {
+        chosenList = box2;
+      } else {
+        chosenList = opPool;
+      }
+
+      // Pick random from chosen box, avoiding immediate repetition
+      let attempts = 0;
+      do {
+        selected = chosenList[Math.floor(Math.random() * chosenList.length)];
+        attempts++;
+      } while (this.lastProblem && selected.factKey === this.lastProblem.factKey && attempts < 10 && chosenList.length > 1);
+    }
+
+    // Clone so flipping operands or applying Mystery Mode never mutates pool objects
+    selected = { ...selected };
 
     // Randomize commutative display (e.g. 6x7 vs 7x6)
     if (selected.opType === 'mul' || selected.opType === 'add') {
@@ -624,7 +794,23 @@ class MathEngine {
       }
     }
 
-    selected.id = `${selected.opType}_${selected.num1}_${selected.num2}`;
+    selected.baseNum1 = selected.num1;
+    selected.baseNum2 = selected.num2;
+    selected.baseAnswer = selected.answer;
+    selected.missingPos = 'result';
+
+    // Mystery Mode: move the answer box to the first or second operand
+    // Never put □ on a factor of 0 (since 0 × □ = 0 is ambiguous)
+    if (this.settings.mysteryMode) {
+      const canHideOperand = selected.opType !== 'mul' || (selected.baseNum1 > 0 && selected.baseNum2 > 0);
+      if (canHideOperand) {
+        const pos = Math.random() < 0.5 ? 'first' : 'second';
+        selected.missingPos = pos;
+        selected.answer = pos === 'first' ? selected.baseNum1 : selected.baseNum2;
+      }
+    }
+
+    selected.id = `${selected.opType}_${selected.baseNum1}_${selected.baseNum2}_${selected.missingPos}`;
     selected.expectedLength = String(selected.answer).length;
     this.lastProblem = selected;
 
@@ -638,7 +824,14 @@ class MathEngine {
   }
 
   getHelpExplanation(problem) {
-    const { opType, num1, num2, answer } = problem;
+    const missingPos = problem.missingPos || 'result';
+    if (missingPos !== 'result') {
+      return this.getMysteryHelp(problem);
+    }
+    const opType = problem.opType;
+    const num1 = problem.baseNum1 !== undefined ? problem.baseNum1 : problem.num1;
+    const num2 = problem.baseNum2 !== undefined ? problem.baseNum2 : problem.num2;
+    const answer = problem.baseAnswer !== undefined ? problem.baseAnswer : problem.answer;
     if (opType === 'mul') {
       return this.getMultiplicationHelp(num1, num2, answer);
     } else if (opType === 'div') {
@@ -648,6 +841,88 @@ class MathEngine {
     } else {
       return this.getSubtractionHelp(num1, num2, answer);
     }
+  }
+
+  getMysteryHelp(problem) {
+    const { opType, answer, missingPos } = problem;
+    const a = problem.baseNum1 !== undefined ? problem.baseNum1 : problem.num1;
+    const b = problem.baseNum2 !== undefined ? problem.baseNum2 : problem.num2;
+    const res = problem.baseAnswer !== undefined ? problem.baseAnswer : problem.answer;
+
+    if (opType === 'mul') {
+      const k = missingPos === 'first' ? b : a;
+      const title = missingPos === 'first' ? `□ × ${b} = ${res}` : `${a} × □ = ${res}`;
+      return {
+        type: 'div',
+        title,
+        tip: `💡 Flip it to Division! ${res} ÷ ${k} = ? Count how many land in 1 equal group!`,
+        dividend: res,
+        divisor: k,
+        quotient: answer,
+        triangle: {
+          top: res,
+          left: missingPos === 'first' ? '?' : k,
+          right: missingPos === 'second' ? '?' : k
+        }
+      };
+    }
+
+    if (opType === 'div') {
+      if (missingPos === 'first') {
+        return {
+          type: 'mul',
+          title: `□ ÷ ${b} = ${res}`,
+          tip: `💡 Flip it to Multiplication! ${b} groups of ${res} makes ${b} × ${res}. Find the total!`,
+          rows: b,
+          cols: res,
+          highlightRow: null,
+          total: a,
+          triangle: { top: '?', left: b, right: res }
+        };
+      }
+      return {
+        type: 'div',
+        title: `${a} ÷ □ = ${res}`,
+        tip: `💡 Think Multiplication! ? × ${res} = ${a}. Share ${a} into ${res} equal groups and count 1 group!`,
+        dividend: a,
+        divisor: res,
+        quotient: b,
+        triangle: { top: a, left: '?', right: res }
+      };
+    }
+
+    if (opType === 'add') {
+      const k = missingPos === 'first' ? b : a;
+      const title = missingPos === 'first' ? `□ + ${b} = ${res}` : `${a} + □ = ${res}`;
+      return {
+        type: 'sub',
+        title,
+        tip: `💡 Think Subtraction or Count Up! Start at ${k} and count up to ${res} (${res} − ${k} = ?)!`,
+        total: res,
+        takeAway: k,
+        remain: answer
+      };
+    }
+
+    // sub
+    if (missingPos === 'second') {
+      return {
+        type: 'sub',
+        title: `${a} − □ = ${res}`,
+        tip: `💡 Find the Gap! Start at ${res} and count up to ${a} (or think ${a} − ${res} = ?)!`,
+        total: a,
+        takeAway: res,
+        remain: answer
+      };
+    }
+    return {
+      type: 'add',
+      title: `□ − ${b} = ${res}`,
+      tip: `💡 Put the Parts Back Together! You took away ${b} and had ${res} left. What is ${res} + ${b}?`,
+      num1: res,
+      num2: b,
+      total: a
+    };
   }
 
   getDivisionHelp(dividend, divisor, quotient) {
@@ -675,7 +950,8 @@ class MathEngine {
       tip,
       dividend,
       divisor,
-      quotient
+      quotient,
+      triangle: { top: dividend, left: divisor, right: '?' }
     };
   }
 
@@ -707,7 +983,7 @@ class MathEngine {
       tip = `💡 Double-Double: Double ${other} is ${other * 2}. Now double that!`;
     }
 
-    return {
+    const result = {
       type: 'mul',
       title: `${a} × ${b}`,
       tip,
@@ -716,6 +992,10 @@ class MathEngine {
       highlightRow,
       total: ans
     };
+    if (a > 0 && b > 0) {
+      result.triangle = { top: '?', left: a, right: b };
+    }
+    return result;
   }
 
   getAdditionHelp(a, b, ans) {
